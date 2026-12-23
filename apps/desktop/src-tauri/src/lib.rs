@@ -1,22 +1,210 @@
-// Native commands live here. The UI only reaches them through apps/desktop/src/platform.ts.
-//
-// TODO(ML): add the background-removal command, for example:
-//
-//   #[tauri::command]
-//   async fn remove_background(bytes: Vec<u8>) -> Result<Vec<u8>, String> { /* run the model, return PNG bytes */ }
-//
-// then register it in `generate_handler!` below and in capabilities if needed.
+//! KStudio One desktop: the Rust core.
+//!
+//! What is wired here:
+//!   * one SQLite database with forward-only migrations and a verified backup
+//!     before each one (db.rs);
+//!   * an append-only log on disk with a hash chain (logstore.rs);
+//!   * a pusher that sends that log to a Worker in front of Cloudflare D1, in
+//!     Rust, with a cursor and a daily row budget (sync.rs).
+//!
+//! What is not wired yet: the native background-removal command (still a stub
+//! in apps/desktop/src/platform.ts) and the auto-updater.
+
+mod db;
+mod logstore;
+mod paths;
+mod sync;
+
+use serde::Serialize;
+use serde_json::json;
+use std::sync::Arc;
+use tauri::{Manager, State};
+
+use db::Db;
+use logstore::LogStore;
+use sync::{SyncConfig, SyncEngine};
+
+pub struct AppState {
+    db: Arc<Db>,
+    log: Arc<LogStore>,
+    sync: Arc<SyncEngine>,
+    dirs: paths::Dirs,
+}
+
+#[derive(Serialize)]
+pub struct DbInfo {
+    pub path: String,
+    pub version: i64,
+    pub supported: i64,
+    pub read_only: bool,
+    pub backup_dir: String,
+}
+
+#[derive(Serialize)]
+pub struct LogStatus {
+    pub dir: String,
+    pub entries: i64,
+    pub last_seq: i64,
+}
 
 #[tauri::command]
 fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+#[tauri::command]
+fn db_info(state: State<'_, AppState>) -> DbInfo {
+    DbInfo {
+        path: state.dirs.db_path.display().to_string(),
+        version: state.db.version(),
+        supported: db::LATEST,
+        read_only: state.db.read_only,
+        backup_dir: state.dirs.backup_dir.display().to_string(),
+    }
+}
+
+#[tauri::command]
+fn log_write(
+    state: State<'_, AppState>,
+    level: String,
+    kind: String,
+    fields: serde_json::Value,
+) -> Result<String, String> {
+    state.log.append(&level, &kind, fields)
+}
+
+#[tauri::command]
+fn log_status(state: State<'_, AppState>) -> LogStatus {
+    LogStatus {
+        dir: state.log.dir().display().to_string(),
+        entries: state.log.count(),
+        last_seq: state.log.last_seq(),
+    }
+}
+
+#[tauri::command]
+fn sync_status(state: State<'_, AppState>) -> sync::SyncStatus {
+    state.sync.status()
+}
+
+#[tauri::command]
+fn sync_now(state: State<'_, AppState>) -> Result<String, String> {
+    let outcome = state.sync.push_once()?;
+    let text = match outcome {
+        sync::Outcome::NoEndpoint => "no endpoint configured",
+        sync::Outcome::NothingToSend => "nothing to send",
+        sync::Outcome::BudgetSpent => "daily write budget spent",
+        sync::Outcome::Disabled(reason) => return Ok(format!("disabled: {reason}")),
+        sync::Outcome::Pushed { entries, .. } => return Ok(format!("sent {entries}")),
+    };
+    Ok(text.to_string())
+}
+
+#[tauri::command]
+fn backup_now(state: State<'_, AppState>) -> Result<String, String> {
+    let path = state.db.backup_now(&state.dirs.backup_dir, "manual")?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+fn history_add(
+    state: State<'_, AppState>,
+    module: String,
+    name: String,
+    path: Option<String>,
+    bytes: i64,
+    sha256: String,
+) -> Result<String, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = db::now_ms();
+    state.db.with(|c| {
+        c.execute(
+            "INSERT INTO history (id, module, name, path, bytes, sha256, created_at, synced)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)",
+            rusqlite::params![id, module, name, path, bytes, sha256, now],
+        )
+        .map(|_| ())
+    })?;
+    Ok(id)
+}
+
+#[derive(Serialize)]
+pub struct HistoryRow {
+    pub id: String,
+    pub module: String,
+    pub name: String,
+    pub bytes: i64,
+    pub created_at: i64,
+}
+
+#[tauri::command]
+fn history_list(state: State<'_, AppState>, limit: i64) -> Result<Vec<HistoryRow>, String> {
+    state.db.with(|c| {
+        let mut stmt = c.prepare(
+            "SELECT id, module, name, bytes, created_at FROM history
+             ORDER BY created_at DESC LIMIT ?1",
+        )?;
+        let rows = stmt
+            .query_map([limit], |r| {
+                Ok(HistoryRow {
+                    id: r.get(0)?,
+                    module: r.get(1)?,
+                    name: r.get(2)?,
+                    bytes: r.get(3)?,
+                    created_at: r.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    })
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![app_version])
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            db_info,
+            log_write,
+            log_status,
+            sync_status,
+            sync_now,
+            backup_now,
+            history_add,
+            history_list
+        ])
+        .setup(|app| {
+            let dirs = paths::resolve(app.handle())?;
+            let db = Arc::new(Db::open(&dirs.db_path, &dirs.backup_dir)?);
+            let log = Arc::new(LogStore::open(dirs.log_dir.clone(), db.clone())?);
+            let sync = Arc::new(SyncEngine {
+                log: log.clone(),
+                db: db.clone(),
+                cfg: SyncConfig::default(),
+            });
+            sync.recover();
+
+            let _ = log.append(
+                if db.read_only { "warn" } else { "info" },
+                "app.start",
+                json!({
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "db_version": db.version(),
+                    "db_read_only": db.read_only,
+                }),
+            );
+
+            app.manage(AppState {
+                db,
+                log,
+                sync: sync.clone(),
+                dirs,
+            });
+            sync::spawn(sync);
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running KStudio One");
 }

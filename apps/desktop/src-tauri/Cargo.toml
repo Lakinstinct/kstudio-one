@@ -18,6 +18,14 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# SQLite compiled into the exe, so no machine needs a SQLite install and no
+# two machines can run different SQLite versions against the same file.
+rusqlite = { version = "0.32", features = ["bundled"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+# Small blocking HTTP client for the log push. It runs on the sync thread, not
+# on the UI thread, and only ever talks to the one Worker origin.
+ureq = { version = "2", features = ["json"] }
 
 [profile.release]
 codegen-units = 1
