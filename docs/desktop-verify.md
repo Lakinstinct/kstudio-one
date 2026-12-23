@@ -1,0 +1,75 @@
+# What has been run, and what has not
+
+24 December 2026, KStudio One desktop. This file exists so nobody has to guess
+which parts of the desktop work are proven and which are written but unproven.
+
+## Run, with the output it produced
+
+Environment: Linux, Rust 1.100.1, Node 22, Python 3.10, SQLite 3. No Windows, no
+Inno Setup, no Tauri system libraries.
+
+1. **The database procedure, against real SQLite**:
+   `python3 scripts/desktop/check-db.py`
+
+   ```
+   fresh: 0 -> 3, tables present, a row written
+   upgrade v1 -> v3 kept its row; backup kstudio-v1-...db
+   failed migration refused as expected: duplicate column name: id
+   failed migration: version stayed at 1, data intact, no partial table
+   restore from the pre-migration copy brought the row back
+   a database at v4 is newer than this build's v3, so it opens read-only
+   all database checks passed
+   ```
+
+2. **The Rust storage layer, compiled and run** against rusqlite 0.32, ureq 2,
+   sha2, uuid, serde_json. The three modules (`db.rs`, `logstore.rs`,
+   `sync.rs`) were compiled as a library and driven by a small binary:
+
+   ```
+   1 fresh: version 3 read_only false
+   2 newer schema: version 99 read_only true
+   3 upgrade: version 3 rows kept 1 backups 1
+   4 log: entries 3 last_seq 3
+   5 push: sent 3 acknowledged 3 cursor 3
+   6 second push: nothing to send (cursor held)
+   7 replay: acknowledged 3 cursor 3
+   8 budget: push refused at the daily cap
+   ```
+
+   The push went to a local stand-in for the Worker: two requests, three entries
+   accepted on the first, three reported as duplicate on the replay.
+
+3. **The shipped integration tests**: `apps/desktop/src-tauri/tests/storage.rs`,
+   6 tests, all passing under `cargo test --test storage` in that same harness.
+   In the real tree they run in the Windows job, where tauri compiles too.
+
+4. **The Worker**: `node --test` in `workers/log-sync`, 7 tests passing against
+   a fake D1 that models the `(device_id, entry_id)` primary key and the
+   per-statement change count.
+
+5. **The Inno script**: not compiled. There is no Inno Setup here.
+
+## Not run, and why
+
+- **`cargo build` of the real desktop crate.** It needs the tauri crate and, on
+  Linux, WebKitGTK and GLib development headers that this machine does not have.
+  `paths.rs` and `lib.rs` (the tauri wiring) have therefore never been compiled.
+  The three storage modules have, on their own.
+- **`cargo test` inside the real crate.** Same reason. The test file itself was
+  compiled and passed in the harness with only the crate name substituted.
+- **The installer build and its three exercises** (install, upgrade, uninstall).
+  Needs Windows and Inno Setup; that is what the workflow is for.
+- **A push to real D1.** Needs a Worker deployment, a D1 database and a device
+  row. Nothing was deployed.
+- **The TypeScript side** (`apps/desktop/src/desktop.ts`, the one line added to
+  `main.tsx`): not typechecked here, because `node_modules` was never installed
+  in this environment.
+
+## A bug this found
+
+The first run of the backup path left `-wal` and `-shm` files beside every
+backup copy, because the integrity check opened the copy in WAL mode. The copy
+was still valid, but the folder looked like it held three files per backup. The
+fix drops the sidecars after the check and prunes any whose database is gone,
+and the re-run shows exactly one `.db` per backup. This is the kind of thing
+only running it finds.

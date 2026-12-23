@@ -10,10 +10,10 @@
 //! What is not wired yet: the native background-removal command (still a stub
 //! in apps/desktop/src/platform.ts) and the auto-updater.
 
-mod db;
-mod logstore;
-mod paths;
-mod sync;
+pub mod db;
+pub mod logstore;
+pub mod paths;
+pub mod sync;
 
 use serde::Serialize;
 use serde_json::json;

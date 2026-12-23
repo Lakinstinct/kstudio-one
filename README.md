@@ -49,6 +49,26 @@ npm run typecheck
 
 No environment variables, keys or backend are needed to build.
 
+## Desktop on Windows
+
+The desktop build is Tauri 2 with a Rust core, packaged as an Inno Setup
+installer, with a local SQLite database and an offline log that pushes to
+Cloudflare D1 through a Worker when the network is back.
+
+- **Data:** `kstudio.db` in `%LOCALAPPDATA%\in.kstudio.pro`, exports and logs in
+  `Documents\KStudio One`. Migrations are forward only and a verified copy is
+  taken before each one; the uninstaller never touches user data.
+- **Log:** append-only JSONL with a hash chain, capped at 100 MB or 30 days,
+  pushed in idempotent batches with a 20,000 row daily budget.
+- **Installer:** `npm run build:desktop -- --no-bundle` then
+  `scripts/desktop/package-inno.ps1`, or the "Windows desktop (Inno Setup)"
+  workflow, which also proves an install, an upgrade and an uninstall keep the
+  data.
+
+What is not wired yet is listed at the end of `docs/desktop-data.md`: the Rust
+core has not been compiled, the installer has not been built, and device
+enrolment for the push is not written.
+
 ## Project layout
 
 ```

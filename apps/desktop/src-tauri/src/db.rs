@@ -114,6 +114,14 @@ fn backup_before_migrate(
     let ok: String = check
         .query_row("PRAGMA integrity_check", [], |r| r.get(0))
         .map_err(|e| format!("integrity_check: {e}"))?;
+    drop(check);
+    // Opening a WAL database, even read-only, leaves a -wal and a -shm beside
+    // it. The copy is complete without them because the WAL was checkpointed
+    // before the copy was made, so they are removed rather than left to look
+    // like part of the backup.
+    for suffix in ["-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", dest.display()));
+    }
     if ok != "ok" {
         return Err(format!("backup failed integrity check: {ok}"));
     }
@@ -146,7 +154,24 @@ fn prune_backups(dir: &Path, keep: usize) {
     files.sort();
     let excess = files.len().saturating_sub(keep);
     for f in files.into_iter().take(excess) {
-        let _ = std::fs::remove_file(f);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", f.display()));
+        }
+    }
+    // Sidecars whose database has gone are litter, not backups.
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = match path.file_name().and_then(|n| n.to_str()) {
+                Some(n) => n.to_string(),
+                None => continue,
+            };
+            if let Some(base) = name.strip_suffix("-wal").or_else(|| name.strip_suffix("-shm")) {
+                if !dir.join(base).exists() {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
     }
 }
 

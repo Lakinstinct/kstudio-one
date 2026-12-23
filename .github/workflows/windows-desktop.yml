@@ -1,0 +1,98 @@
+name: Windows desktop (Inno Setup)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version stamped into the installer and the uninstall entry
+        type: string
+        default: "0.2.0"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-pc-windows-msvc }
+
+      - run: npm ci
+
+      # Tauri bundles NSIS and MSI itself; Inno is not one of its targets, so the
+      # app is built without a bundle and packaged by the script below.
+      - name: Build the app (no bundle)
+        run: npm run build:desktop -- --no-bundle
+
+      # The storage layer's own tests: migrations, the read-only guard, the
+      # backup, the log chain, and the offline push.
+      - name: Storage tests
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Package with Inno Setup
+        shell: pwsh
+        run: ./scripts/desktop/package-inno.ps1 -Version "${{ inputs.version }}" -SkipBuild
+
+      # The point of the exercise: an install, an upgrade over it, and an
+      # uninstall, with proof that the user's data survived all three.
+      - name: Install, upgrade, uninstall, and prove the data survived
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ inputs.version }}"
+          $setup = (Get-ChildItem dist-installer -Filter *.exe | Select-Object -First 1).FullName
+          $appDir = Join-Path $env:LOCALAPPDATA "Programs\KStudio One"
+          $dataDir = Join-Path $env:LOCALAPPDATA "in.kstudio.pro"
+          $docsDir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "KStudio One"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7A2C4E1B-9D3F-4B8E-9C61-2F5B8E4D7A10}_is1"
+
+          function Install-Silent($dir) {
+            $args = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\install.log")
+            if ($dir) { $args += "/DIR=$dir" }
+            $p = Start-Process $setup -ArgumentList $args -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "install exited $($p.ExitCode)" }
+          }
+
+          Install-Silent $appDir
+          $installed = (Get-ItemProperty $key).DisplayVersion
+          if ($installed -ne $version) { throw "DisplayVersion is '$installed', expected '$version'" }
+          if (-not (Test-Path (Join-Path $appDir "unins000.exe"))) { throw "no uninstaller in $appDir" }
+
+          New-Item -ItemType Directory -Force $dataDir | Out-Null
+          Set-Content (Join-Path $dataDir "kstudio.db") "survives"
+          New-Item -ItemType Directory -Force (Join-Path $docsDir "logs") | Out-Null
+          Set-Content (Join-Path $docsDir "logs\kstudio-2026-12-24.jsonl") '{"seq":1}'
+
+          Install-Silent $appDir
+          if ((Get-ItemProperty $key).DisplayVersion -ne $version) { throw "upgrade lost the version" }
+          if ((Get-Content (Join-Path $dataDir "kstudio.db")) -ne "survives") { throw "upgrade touched the database" }
+
+          Start-Process (Join-Path $appDir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+          if (Test-Path (Join-Path $appDir "unins000.exe")) { throw "uninstaller left itself behind" }
+          if (-not (Test-Path (Join-Path $dataDir "kstudio.db"))) { throw "uninstall deleted the database" }
+          if (-not (Test-Path (Join-Path $docsDir "logs\kstudio-2026-12-24.jsonl"))) { throw "uninstall deleted the logs" }
+
+          Write-Host "install, upgrade and uninstall all kept the user's data"
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-installer -Filter *.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)  $($_.Length) bytes" | Tee-Object -Append dist-installer/SHA256SUMS.txt
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kstudio-one-windows-inno
+          path: |
+            dist-installer/*.exe
+            dist-installer/SHA256SUMS.txt
+          if-no-files-found: error
