@@ -56,8 +56,9 @@ cargo build --release                        # ships without them
 cargo build --release --features noncommercial   # ships with them
 ```
 
-Pulling that one switch removes both models from the binary and from the UI
-list. `docs/LICENSE-MATRIX.md` records the licence of each weight file.
+Turning the feature on is what puts both models in the binary and in the UI
+list; a build without it has neither. `docs/LICENSE-MATRIX.md` records the
+licence of each weight file.
 
 ## Paths
 

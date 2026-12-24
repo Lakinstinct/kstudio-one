@@ -27,8 +27,10 @@ uuid = { version = "1", features = ["v4"] }
 # on the UI thread, and only ever talks to the one Worker origin.
 ureq = { version = "2", features = ["json"] }
 # The restoration module (apps/desktop/src-tauri/kstudio-restore), wired per its
-# docs/INTEGRATION.md. GPL-3.0-only, the same licence as this app. Building without the
-# "noncommercial" feature drops CodeFormer and RestoreFormer++ from the binary.
+# docs/INTEGRATION.md. GPL-3.0-only, the same licence as this app.
+# The "noncommercial" feature is what compiles CodeFormer and RestoreFormer++ IN. Without
+# it those two are absent from the binary, not the other way round. KStudio One is
+# non-commercial, so the feature stays on.
 kstudio-restore = { path = "kstudio-restore", features = ["noncommercial"] }
 
 [profile.release]

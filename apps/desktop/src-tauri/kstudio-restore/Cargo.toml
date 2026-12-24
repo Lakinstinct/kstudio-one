@@ -15,7 +15,8 @@ path = "src/bin/verify_restore.rs"
 
 [features]
 default = []
-# Removes CodeFormer and RestoreFormer++ from the build completely.
+# Compiles CodeFormer and RestoreFormer++ IN. Without this feature those two weights are
+# absent from the binary and the rest of the module is unaffected.
 noncommercial = []
 
 [dependencies]
