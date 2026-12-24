@@ -96,6 +96,23 @@ begin
       Result := Result + S[I];
 end;
 
+{ Inno's Pascal Script has Pos but not PosEx, and the comparison below needs
+  to find each dot in turn. }
+function PosEx(const SubStr, S: String; Offset: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  if Offset < 1 then
+    Offset := 1;
+  for I := Offset to Length(S) - Length(SubStr) + 1 do
+    if Copy(S, I, Length(SubStr)) = SubStr then
+    begin
+      Result := I;
+      Exit;
+    end;
+end;
+
 { Compare dotted versions. 1 if A is newer than B, -1 if older, 0 if equal. }
 function CompareVersion(A, B: String): Integer;
 var
