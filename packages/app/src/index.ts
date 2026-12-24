@@ -4,3 +4,4 @@ export { removeBackgroundStub } from './features/bg-removal/removeBackground.stu
 export { MODULES, NAV_ITEMS, type ModuleDef, type ModuleId, type RouteId } from './modules';
 export { decodeImage } from './lib/decode';
 export { setRecentBackend, type RecentBackend, type RecentRecord } from './lib/recent';
+export { setSettingsPersister, hydrateSettings } from './lib/settings';

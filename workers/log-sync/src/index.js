@@ -10,12 +10,22 @@
 
 const MAX_BATCH = 1000;
 const DEFAULT_DAILY_CAP = 20000;
+// One address may enrol a handful of machines a day. A studio with three
+// computers is fine; a script minting tokens is not.
+const MAX_ENROLL_PER_IP_PER_DAY = 5;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/v1/health') {
       return json({ ok: true, service: 'kstudio-log-sync' });
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/enroll') {
+      try {
+        return await enroll(request, env);
+      } catch (err) {
+        return json({ error: 'server error', detail: String((err && err.message) || err) }, 500);
+      }
     }
     if (request.method === 'POST' && url.pathname === '/v1/logs') {
       try {
@@ -27,6 +37,60 @@ export default {
     return json({ error: 'not found' }, 404);
   },
 };
+
+// A device enrols itself the first time it has something to send, and gets a
+// token that can only ever append rows for that one device. There is no account
+// and no personal detail: a random label at most.
+async function enroll(request, env) {
+  let body = {};
+  try {
+    body = (await request.json()) || {};
+  } catch {
+    body = {};
+  }
+  if (body.schema !== undefined && body.schema !== 1) {
+    return json({ error: 'unsupported schema' }, 400);
+  }
+
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const day = new Date().toISOString().slice(0, 10);
+  const ipHash = await sha256(ip);
+  const used = await env.DB
+    .prepare('SELECT count FROM enroll_usage WHERE ip_hash = ?1 AND day = ?2')
+    .bind(ipHash, day)
+    .first();
+  const already = (used && used.count) || 0;
+  if (already >= MAX_ENROLL_PER_IP_PER_DAY) {
+    return json({ error: 'too many devices from this address today', cap: MAX_ENROLL_PER_IP_PER_DAY }, 429);
+  }
+
+  const id = crypto.randomUUID();
+  const token = randomToken();
+  const label = String(body.label || '').slice(0, 80);
+
+  await env.DB.batch([
+    env.DB
+      .prepare(
+        'INSERT INTO devices (id, label, token_hash, active, daily_cap, created_at)' +
+          ' VALUES (?1, ?2, ?3, 1, ?4, ?5)',
+      )
+      .bind(id, label, await sha256(token), DEFAULT_DAILY_CAP, Date.now()),
+    env.DB
+      .prepare(
+        'INSERT INTO enroll_usage (ip_hash, day, count) VALUES (?1, ?2, ?3)' +
+          ' ON CONFLICT(ip_hash, day) DO UPDATE SET count = excluded.count',
+      )
+      .bind(ipHash, day, already + 1),
+  ]);
+
+  return json({ device_id: id, token, daily_cap: DEFAULT_DAILY_CAP });
+}
+
+function randomToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 async function push(request, env) {
   const token = bearer(request);

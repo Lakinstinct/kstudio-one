@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::db::Db;
+use crate::enrol;
 use crate::logstore::{self, LogStore, today};
 
 pub struct SyncConfig {
@@ -67,6 +68,7 @@ pub struct Rejected {
 
 pub enum Outcome {
     NoEndpoint,
+    NotEnrolled(String),
     NothingToSend,
     BudgetSpent,
     Disabled(String),
@@ -120,14 +122,54 @@ impl SyncEngine {
         });
     }
 
+    /// The token in use: the environment first (for a managed install), then the
+    /// one this device enrolled with.
+    fn token(&self) -> Option<String> {
+        if let Some(t) = self.cfg.token.as_deref() {
+            if !t.is_empty() {
+                return Some(t.to_string());
+            }
+        }
+        logstore::state(&self.db, "device.token")
+    }
+
+    fn enroll_url(&self) -> Option<String> {
+        self.cfg
+            .endpoint
+            .as_ref()
+            .filter(|e| e.contains("/v1/logs"))
+            .map(|e| e.replace("/v1/logs", "/v1/enroll"))
+    }
+
+    /// Enrol if this device has no token yet. Returns the token to use.
+    pub fn ensure_token(&self) -> Result<Option<String>, String> {
+        if let Some(t) = self.token() {
+            return Ok(Some(t));
+        }
+        let url = match self.enroll_url() {
+            Some(u) => u,
+            None => return Ok(None),
+        };
+        let label = format!("windows-{}", &self.device_id()[..8]);
+        let enrolled = enrol::enrol(&url, &label)?;
+        let _ = logstore::set_state(&self.db, "device.id", &enrolled.device_id);
+        let _ = logstore::set_state(&self.db, "device.token", &enrolled.token);
+        let _ = self.log.append(
+            "info",
+            "device.enrolled",
+            serde_json::json!({ "device_id": enrolled.device_id, "daily_cap": enrolled.daily_cap }),
+        );
+        Ok(Some(enrolled.token))
+    }
+
     pub fn push_once(&self) -> Result<Outcome, String> {
         let endpoint = match self.cfg.endpoint.as_deref() {
             Some(e) if !e.is_empty() => e.to_string(),
             _ => return Ok(Outcome::NoEndpoint),
         };
-        let token = match self.cfg.token.as_deref() {
-            Some(t) if !t.is_empty() => t.to_string(),
-            _ => return Ok(Outcome::Disabled("no device token".into())),
+        let token = match self.ensure_token()? {
+            Some(t) => t,
+            None => return Ok(Outcome::NotEnrolled("no endpoint to enrol with".into())),
         };
         if self.rows_used_today() >= self.cfg.daily_row_cap {
             return Ok(Outcome::BudgetSpent);
@@ -225,6 +267,7 @@ impl SyncEngine {
     pub fn status(&self) -> SyncStatus {
         SyncStatus {
             endpoint: self.cfg.endpoint.clone().unwrap_or_default(),
+            enrolled: self.token().is_some(),
             pending: (self.log.last_seq() - self.acked()).max(0),
             acked: self.acked(),
             rows_today: self.rows_used_today(),
@@ -237,6 +280,7 @@ impl SyncEngine {
 #[derive(Serialize)]
 pub struct SyncStatus {
     pub endpoint: String,
+    pub enrolled: bool,
     pub pending: i64,
     pub acked: i64,
     pub rows_today: i64,

@@ -30,6 +30,14 @@ export interface SyncStatus {
 }
 
 export const dbInfo = () => invoke<DbInfo>('db_info');
+export const settingsLoad = () => invoke<string | null>('settings_load');
+export const enrolNow = () => invoke<string>('enrol_now');
+
+/** Settings go to the database as well as localStorage; a failure here is not
+ *  worth interrupting a click, because localStorage already has the value. */
+export function settingsSave(json: string): void {
+  void invoke('settings_save', { json }).catch(() => undefined);
+}
 export const logStatus = () => invoke<LogStatus>('log_status');
 export const syncStatus = () => invoke<SyncStatus>('sync_status');
 export const syncNow = () => invoke<string>('sync_now');

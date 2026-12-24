@@ -23,13 +23,13 @@ fn a_fresh_database_migrates_to_the_latest_schema() {
     let tables: i64 = database
         .with(|c| {
             c.query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','recent','log_state','log_batches','history')",
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','recent','log_state','log_batches','history','settings')
                 [],
                 |r| r.get(0),
             )
         })
         .unwrap();
-    assert_eq!(tables, 5);
+    assert_eq!(tables, 6);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -207,5 +207,25 @@ fn a_name_with_a_path_separator_stays_inside_the_folder() {
     let path = std::path::Path::new(&row.path);
     assert_eq!(path.parent().unwrap(), dir.join("recent"));
     assert!(!row.path.contains(".."));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn settings_round_trip_through_the_database() {
+    use kstudio_pro_lib::settings::SettingsStore;
+    let dir = tmp("settings");
+    let database = Arc::new(db::Db::open(&dir.join("kstudio.db"), &dir.join("backups")).unwrap());
+    let store = SettingsStore::new(database.clone());
+
+    assert_eq!(store.load().unwrap(), None, "a first run has no settings");
+    store.save(r#"{"watermarkText":"first"}"#).unwrap();
+    assert_eq!(store.load().unwrap().as_deref(), Some(r#"{"watermarkText":"first"}"#));
+    store.save(r#"{"watermarkText":"second"}"#).unwrap();
+    assert_eq!(store.load().unwrap().as_deref(), Some(r#"{"watermarkText":"second"}"#));
+
+    // A second store on the same database reads the same row, which is what the
+    // app does after a restart.
+    let reopened = SettingsStore::new(database);
+    assert_eq!(reopened.load().unwrap().as_deref(), Some(r#"{"watermarkText":"second"}"#));
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -30,17 +30,20 @@ Inno Setup, no Tauri system libraries.
    2 newer schema: version 99 read_only true
    3 upgrade: version 3 rows kept 1 backups 1
    4 log: entries 3 last_seq 3
-   5 push: sent 3 acknowledged 3 cursor 3
-   6 second push: nothing to send (cursor held)
-   7 replay: acknowledged 3 cursor 3
-   8 budget: push refused at the daily cap
+   5 enrolment: token obtained for device dev-1
+   6 push: sent 4 acknowledged 4 cursor 4
+   7 second push: nothing to send (cursor held)
+   8 replay: acknowledged 4 cursor 4
+   10 token kept for next start: true
+   11 settings: Some("{\"watermarkText\":\"kept\"}")
+   9 budget: push refused at the daily cap
    ```
 
-   The push went to a local stand-in for the Worker: two requests, three entries
-   accepted on the first, three reported as duplicate on the replay.
+   The push went to a local stand-in for the Worker: it enrols, sends with the
+   token it was given, then reports the replay as duplicate.
 
 3. **The shipped integration tests**: `apps/desktop/src-tauri/tests/storage.rs`,
-   9 tests, all passing under `cargo test --test storage` in that same harness.
+   10 tests, all passing under `cargo test --test storage` in that same harness.
    In the real tree they run in the Windows job, where tauri compiles too. The
    three added on 24 December cover Recent Works: a round trip through the file,
    the fifty-record cap with its files deleted, and a name that tries to climb
@@ -51,9 +54,10 @@ Inno Setup, no Tauri system libraries.
    for the browser with the new Recent Works facade in it: 296 kB of app code,
    built in 9.45 s.
 
-4. **The Worker**: `node --test` in `workers/log-sync`, 7 tests passing against
-   a fake D1 that models the `(device_id, entry_id)` primary key and the
-   per-statement change count.
+4. **The Worker**: `node --test test/push.test.mjs test/enroll.test.mjs` in
+   `workers/log-sync`, 12 tests passing against a fake D1 that models the
+   `(device_id, entry_id)` primary key, the per-statement change count and the
+   enrolment rate limit.
 
 5. **The Inno script**: not compiled. There is no Inno Setup here.
 

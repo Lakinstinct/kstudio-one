@@ -11,9 +11,11 @@
 //! in apps/desktop/src/platform.ts) and the auto-updater.
 
 pub mod db;
+pub mod enrol;
 pub mod logstore;
 pub mod paths;
 pub mod recent;
+pub mod settings;
 pub mod sync;
 
 use serde::Serialize;
@@ -24,6 +26,7 @@ use tauri::{Manager, State};
 use db::Db;
 use logstore::LogStore;
 use recent::{RecentRow, RecentStore};
+use settings::SettingsStore;
 use sync::{SyncConfig, SyncEngine};
 
 pub struct AppState {
@@ -31,6 +34,7 @@ pub struct AppState {
     log: Arc<LogStore>,
     sync: Arc<SyncEngine>,
     recent: Arc<RecentStore>,
+    settings: Arc<SettingsStore>,
     dirs: paths::Dirs,
 }
 
@@ -82,6 +86,25 @@ fn log_status(state: State<'_, AppState>) -> LogStatus {
         dir: state.log.dir().display().to_string(),
         entries: state.log.count(),
         last_seq: state.log.last_seq(),
+    }
+}
+
+#[tauri::command]
+fn settings_load(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    state.settings.load()
+}
+
+#[tauri::command]
+fn settings_save(state: State<'_, AppState>, json: String) -> Result<(), String> {
+    state.settings.save(&json)
+}
+
+/// Enrol this device now, for the Settings button. Returns the device id.
+#[tauri::command]
+fn enrol_now(state: State<'_, AppState>) -> Result<String, String> {
+    match state.sync.ensure_token()? {
+        Some(_) => Ok(state.sync.device_id()),
+        None => Err("no log endpoint is configured".into()),
     }
 }
 
@@ -215,6 +238,9 @@ pub fn run() {
             recent_remove,
             recent_clear,
             recent_bytes,
+            settings_load,
+            settings_save,
+            enrol_now,
             history_add,
             history_list
         ])
@@ -240,12 +266,14 @@ pub fn run() {
             );
 
             let recent = Arc::new(RecentStore::open(dirs.recent_dir.clone(), db.clone())?);
+            let settings = Arc::new(SettingsStore::new(db.clone()));
 
             app.manage(AppState {
                 db,
                 log,
                 sync: sync.clone(),
                 recent,
+                settings,
                 dirs,
             });
             sync::spawn(sync);

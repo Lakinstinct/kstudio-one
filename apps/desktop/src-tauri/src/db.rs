@@ -20,9 +20,10 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (1, "001_init", include_str!("../migrations/001_init.sql")),
     (2, "002_log", include_str!("../migrations/002_log.sql")),
     (3, "003_history", include_str!("../migrations/003_history.sql")),
+    (4, "004_settings", include_str!("../migrations/004_settings.sql")),
 ];
 
-pub const LATEST: i64 = 3;
+pub const LATEST: i64 = 4;
 
 pub struct Db {
     pub path: PathBuf,

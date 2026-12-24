@@ -62,6 +62,10 @@ Cloudflare D1 through a Worker when the network is back.
 - **Recent Works:** one file per export plus a row in the database (path, size,
   SHA-256), newest fifty kept, so the list survives a cleared webview, an
   uninstall and a restart. The web build keeps IndexedDB.
+- **Settings:** one JSON row in the database, mirrored into localStorage before
+  the first paint, written to both on every save.
+- **Enrolment:** the first push asks the Worker for a device token; nothing to
+  paste, no account.
 - **Log:** append-only JSONL with a hash chain, capped at 100 MB or 30 days,
   pushed in idempotent batches with a 20,000 row daily budget.
 - **Installer:** `npm run build:desktop -- --no-bundle` then
@@ -70,8 +74,8 @@ Cloudflare D1 through a Worker when the network is back.
   data.
 
 What is not wired yet is listed at the end of `docs/desktop-data.md`: the tauri
-wiring has not been compiled, the installer has not been built, and device
-enrolment for the push is not written. What has actually been run is in
+wiring has not been compiled, the installer has not been built, and the device
+token sits in the app's database rather than the Windows Credential Manager. What has actually been run is in
 `docs/desktop-verify.md`.
 
 ## Project layout

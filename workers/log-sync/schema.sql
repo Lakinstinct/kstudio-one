@@ -34,3 +34,12 @@ CREATE TABLE IF NOT EXISTS usage (
   rows      INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (device_id, day)
 );
+
+-- Enrolment is open, so it is rate limited per address per day instead of being
+-- gated by a secret the app cannot keep.
+CREATE TABLE IF NOT EXISTS enroll_usage (
+  ip_hash TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  count   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (ip_hash, day)
+);

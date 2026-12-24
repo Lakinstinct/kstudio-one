@@ -48,11 +48,46 @@ export function loadSettings(): Settings {
     return DEFAULT_SETTINGS;
   }
 }
+/**
+ * The desktop also keeps settings in its database. The UI stays synchronous, so
+ * the database copy is read once at start-up into localStorage, and every save
+ * writes through to it. Nothing above this file has to know.
+ */
+let persist: ((json: string) => void) | null = null;
+
+export function setSettingsPersister(fn: ((json: string) => void) | null): void {
+  persist = fn;
+}
+
 export function saveSettings(s: Settings): void {
+  const json = JSON.stringify(s);
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, json);
   } catch {
     /* storage blocked: settings last for this session only */
+  }
+  persist?.(json);
+}
+
+/**
+ * Called once by the desktop entry point before the first paint. If the database
+ * has a copy, it wins. If it has none, whatever is in localStorage is written up
+ * so a first run after an update does not lose the settings that were there.
+ */
+export function hydrateSettings(json: string | null): void {
+  if (json) {
+    try {
+      localStorage.setItem(KEY, json);
+    } catch {
+      /* the database copy still has it */
+    }
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) persist?.(raw);
+  } catch {
+    /* nothing to carry over */
   }
 }
 /** Same rule as the live tool: Full always animates, Reduced never, System follows the device. Sets html[data-motion]. */

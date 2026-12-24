@@ -22,11 +22,12 @@ keeps the newest fifty and deletes the files that fall off. The web build keeps
 IndexedDB unchanged; `packages/app/src/lib/recent.ts` is one facade with two
 backs, and `apps/desktop/src/main.tsx` installs the desktop one.
 
-Settings are still in `localStorage` under `kstudio-pro.settings.v1`. That is
-deliberate for now: settings are read synchronously all over the UI, and a
-database read is asynchronous, so moving them needs a load-before-first-paint
-step rather than a swap. Nothing is lost by waiting; they are preferences, not
-work.
+Settings are in the database as one row of JSON, mirrored into `localStorage`
+under `kstudio-pro.settings.v1`. The UI reads settings synchronously in a dozen
+places, so the desktop entry point loads the database copy into localStorage
+once, before the first paint, and every save writes to both. A first run with
+nothing in the database writes what localStorage already has up to it, so
+nothing is lost in either direction.
 
 ## 2. Schema and migrations
 
@@ -120,7 +121,12 @@ Response:
   both places. A unique index makes each entry two rows written, so 20,000
   entries is about 40,000 rows and still inside the free allowance.
 - **Auth.** A per-device token, stored server-side only as a SHA-256, with an
-  `active` flag as a kill switch. Enrolment is not built yet (see below).
+  `active` flag as a kill switch. A fresh install has no token, so the first time
+  it has something to send it asks `POST /v1/enroll` for one; the Worker mints a
+  device id and a 64-character token and keeps only the hash. Enrolment is open,
+  so it is rate limited to five devices per address per day rather than gated by
+  a secret the app would have to carry. Nothing personal goes with it: a made-up
+  label and the app version.
 - **Where it runs.** In Rust, on its own thread. The webview's CSP stays locked
   to `self`, `blob:`, `data:` and IPC, so no origin is opened for the push.
 
@@ -148,15 +154,18 @@ Not wired, and named so it is not mistaken for done:
   SQL and the Worker logic were run; the Rust was not.
 - **The installer has not been built or run.** No Inno Setup, no Windows, no
   cargo. The script is written and reviewed, not proven.
-- **Enrolment.** The app reads its token from `KSTUDIO_LOG_TOKEN` and its
-  endpoint from `KSTUDIO_LOG_ENDPOINT`. There is no enrol screen, no device
-  row created on first run, and the token is read from the environment rather
-  than from the Windows Credential Manager. That is the next piece of the
-  push, and it needs a decision: anonymous device tokens, or bound to the
-  licence.
+- **Where the token is kept.** In the app's own database, not in the Windows
+  Credential Manager. That is a real gap and it is named here rather than
+  glossed: the token can only append log rows for its own device, it cannot
+  read, and the Worker can switch it off, but a person with the file could
+  still use it until that happens. Moving it behind DPAPI is the next hardening
+  step and it is not written.
+- **An enrol screen.** Enrolment happens by itself on the first push. There is
+  no UI for it, and no way to see the device id outside the log.
 - **Privacy wording.** The README badge says "no backend". With a push there is
   a backend, optional. The log carries no image data, but file names and module
   names do leave the machine; full paths should be redacted to file names
   before the first real push.
-- **Settings and Recent Works** still live in localStorage and IndexedDB.
+- **Settings** are in the database and mirrored in localStorage; the web build
+  keeps localStorage only.
 - **The auto-updater** is not wired, and is not part of this change.
