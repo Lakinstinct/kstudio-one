@@ -1,0 +1,29 @@
+{
+  "name": "kstudio-pro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KStudio One: privacy-first, fully client-side photo toolkit (Tauri desktop + static web).",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev:web": "npm run dev -w @kstudio/web",
+    "build:web": "npm run build -w @kstudio/web",
+    "preview:web": "npm run preview -w @kstudio/web",
+    "dev:desktop": "npm run tauri -w @kstudio/desktop -- dev",
+    "build:desktop": "npm run tauri -w @kstudio/desktop -- build",
+    "icons:desktop": "npm run tauri -w @kstudio/desktop -- icon ./app-icon.png",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

@@ -1,0 +1,94 @@
+@import '@fontsource-variable/inter';
+
+/* KStudio One design tokens v1.1. Light = warm cream (never plain white). Dark = pure black. */
+:root {
+  --c-bg: 248 243 234;
+  --c-bg-2: 241 234 221;
+  --c-surface: 255 252 246;
+  --c-surface-2: 245 239 227;
+  --c-label: 28 26 23;
+  --c-blue: 0 102 214;
+  --c-blue-text: 0 102 214;
+  --c-orange: 255 138 31;
+  --c-orange-ink: 180 83 9;
+  --c-red: 209 43 33;
+  --c-green: 18 121 58;
+  --label-2: rgba(60, 52, 40, 0.74);
+  --label-3: rgba(60, 52, 40, 0.38);
+  --sep: rgba(60, 52, 40, 0.14);
+  --fill: rgba(120, 100, 70, 0.12);
+  --fill-press: rgba(120, 100, 70, 0.22);
+  --material: rgba(248, 243, 234, 0.78);
+  --shadow-1: 0 0 0 0.5px rgba(60, 52, 40, 0.06), 0 1px 3px rgba(60, 40, 10, 0.07);
+  --shadow-2: 0 0 0 0.5px rgba(60, 52, 40, 0.06), 0 8px 24px rgba(60, 40, 10, 0.12);
+  --shadow-3: 0 0 0 0.5px rgba(60, 52, 40, 0.1), 0 20px 50px rgba(60, 40, 10, 0.2);
+  --checker-a: #d9d4ca;
+  --checker-b: #f5f1e8;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --c-bg: 0 0 0;
+  --c-bg-2: 10 10 10;
+  --c-surface: 28 28 30;
+  --c-surface-2: 44 44 46;
+  --c-label: 245 245 247;
+  --c-blue: 0 113 227;
+  --c-blue-text: 64 156 255;
+  --c-orange: 255 159 10;
+  --c-orange-ink: 255 179 64;
+  --c-red: 255 69 58;
+  --c-green: 48 209 88;
+  --label-2: rgba(235, 235, 245, 0.62);
+  --label-3: rgba(235, 235, 245, 0.32);
+  --sep: rgba(84, 84, 88, 0.55);
+  --fill: rgba(118, 118, 128, 0.24);
+  --fill-press: rgba(118, 118, 128, 0.36);
+  --material: rgba(20, 20, 22, 0.72);
+  --shadow-1: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --shadow-2: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --shadow-3: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 20px 50px rgba(0, 0, 0, 0.7);
+  --checker-a: #2c2c2e;
+  --checker-b: #3a3a3c;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: rgb(var(--c-bg));
+  color: rgb(var(--c-label));
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', Inter,
+    'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: -0.2px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3.5px solid rgb(var(--c-blue) / 0.5); outline-offset: 1px; }
+::selection { background: rgb(var(--c-blue) / 0.25); }
+* { scrollbar-width: thin; scrollbar-color: var(--label-3) transparent; }
+
+/* Transparency checkerboard (cutouts). */
+.ks-checker { background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
+
+/* Range input styled to the system slider. Set --v (percent) from React. */
+.ks-range { appearance: none; width: 100%; height: 28px; background: none; cursor: pointer; }
+.ks-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgb(var(--c-blue)) var(--v, 50%), var(--fill-press) var(--v, 50%)); }
+.ks-range::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.25); }
+.ks-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--fill-press); }
+.ks-range::-moz-range-progress { height: 4px; border-radius: 2px; background: rgb(var(--c-blue)); }
+.ks-range::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+
+/* Paper stays white in every theme (passport sheet, ID card previews, exports). */
+.print-surface { color-scheme: light; background: #fff; color: #1c1a17; }
+@media print { :root { color-scheme: light; } }
+
+/* Reduced motion: no movement, short fades only. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) *, :root:not([data-motion='full']) *::before, :root:not([data-motion='full']) *::after { animation: none !important; transition-property: opacity, color, background-color !important; transition-duration: 150ms !important; transition-timing-function: linear !important; }
+}
+[data-motion='reduce'] *, [data-motion='reduce'] *::before, [data-motion='reduce'] *::after { animation: none !important; transition-property: opacity, color, background-color !important; transition-duration: 150ms !important; transition-timing-function: linear !important; }

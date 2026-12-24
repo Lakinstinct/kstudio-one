@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="KStudio One, privacy-first photo toolkit">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B1F3B"/><stop offset="1" stop-color="#5856D6"/></linearGradient>
+<linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1BA8C4"/><stop offset="1" stop-color="#E5399F"/></linearGradient></defs>
+<rect width="1200" height="320" rx="24" fill="url(#g)"/>
+<circle cx="1040" cy="60" r="150" fill="#fff" opacity="0.05"/><circle cx="1120" cy="280" r="110" fill="#fff" opacity="0.06"/>
+<rect x="80" y="76" width="84" height="84" rx="22" fill="url(#a)"/>
+<circle cx="122" cy="106" r="13" fill="#fff"/><path d="M96 146c3-16 14-24 26-24s23 8 26 24z" fill="#fff"/>
+<text x="190" y="136" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="64" font-weight="800" fill="#fff">KStudio One</text>
+<text x="82" y="212" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="28" fill="#E6E8FF">Privacy-first photo toolkit for web and Windows.</text>
+<text x="82" y="252" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="20" fill="#B9BEEA">Every photo is processed on your device. No uploads, no account, no backend.</text>
+</svg>

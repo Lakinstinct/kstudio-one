@@ -1,0 +1,23 @@
+{
+  "name": "@kstudio/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kstudio/app": "*",
+    "@kstudio/ui": "*",
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "onnxruntime-web": "^1.31.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.0.0"
+  }
+}

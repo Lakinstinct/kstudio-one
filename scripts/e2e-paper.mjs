@@ -1,0 +1,41 @@
+// Passport paper sizes: photo count per paper (independent maths), downloaded sheet pixel size. Run from apps/web.
+import puppeteer from 'puppeteer-core';
+import { spawn, execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+const FX = path.join(import.meta.dirname, 'fixtures', 'p2.jpg');
+const DL = '/tmp/paper-dl'; fs.rmSync(DL, { recursive: true, force: true }); fs.mkdirSync(DL, { recursive: true });
+const srv = spawn('npx', ['vite', 'preview', '--port', '4181', '--strictPort'], { cwd: process.cwd() });
+await new Promise((r) => setTimeout(r, 2500));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const px = (mm) => Math.round((mm / 25.4) * 300);
+const papers = { '4x6': [101.6, 152.4], '5x7': [127, 177.8], a5: [148, 210], a4: [210, 297], a3: [297, 420] };
+const sizes = { inp: [35, 45], us: [51, 51] };
+let pass = 0, total = 0;
+for (const [country, [mw, mh]] of Object.entries(sizes)) for (const [key, [pw, ph]] of Object.entries(papers)) {
+  const fit = (W, H) => Math.floor((W - 2 * px(3) + px(1)) / (px(mw) + px(1))) * Math.floor((H - 2 * px(3) + px(1)) / (px(mh) + px(1)));
+  const P = [px(pw), px(ph)];
+  const portrait = fit(P[0], P[1]), land = fit(P[1], P[0]);
+  const expN = Math.max(portrait, land), expLand = land > portrait;
+  const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 900 });
+  await p.exposeFunction('__save', (name, b64) => fs.writeFileSync(path.join(DL, name), Buffer.from(b64, 'base64')));
+  await p.evaluateOnNewDocument((c, k) => { if (!localStorage.getItem('kstudio-pro.settings.v1')) localStorage.setItem('kstudio-pro.settings.v1', JSON.stringify({ passportCountry: c, passportPaper: k, passportAutoCrop: false, passportAutoAlign: false, passportAutoColour: false })); const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && this.href.startsWith('blob:')) { const n = this.download; fetch(this.href).then((r) => r.blob()).then((bl) => { const fr = new FileReader(); fr.onload = () => window.__save(n, String(fr.result).split(',')[1]); fr.readAsDataURL(bl); }); return; } return o.call(this); }; }, country, key);
+  await p.goto('http://localhost:4181/#/passport'); await p.reload({ waitUntil: 'networkidle0' });
+  await (await p.$('input[data-testid=file-input]')).uploadFile(FX); await sleep(800);
+  const click = (re) => p.evaluate((s) => { const el = [...document.querySelectorAll('button')].find((x) => new RegExp(s, 'i').test(x.textContent) && !x.disabled); el?.click(); }, re);
+  await click('^\\s*6\\s*Download'); await sleep(400);
+  const info = await p.evaluate(() => document.querySelector('[data-testid=final-info]')?.textContent ?? '');
+  const n = Number(info.match(/^(\d+) photos/)?.[1]);
+  const land2 = /landscape/.test(info);
+  await click('Download print sheet'); await sleep(3500);
+  const f = fs.readdirSync(DL).find((x) => x.includes(`passport-sheet-${country}-${key}`));
+  const dims = f ? execSync(`identify -format "%wx%h" "${path.join(DL, f)}"`).toString() : 'none';
+  const expDims = expLand ? `${P[1]}x${P[0]}` : `${P[0]}x${P[1]}`;
+  const ok = n === expN && land2 === expLand && dims === expDims;
+  total++; if (ok) pass++;
+  console.log(ok ? 'PASS' : 'FAIL', country, key, `photos ${n} (expected ${expN})`, land2 ? 'landscape' : 'portrait', `sheet ${dims} (expected ${expDims})`);
+  await ctx.close();
+}
+console.log(`${pass}/${total}`);
+process.exit(0);

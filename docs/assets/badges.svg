@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="48" viewBox="0 0 720 48" role="img" aria-label="Badges">
+<g transform="translate(0,6)"><rect width="140" height="36" rx="18" fill="#2FB36B"/><text x="70.0" y="24" text-anchor="middle" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#fff">100% local</text></g>
+<g transform="translate(152,6)"><rect width="190" height="36" rx="18" fill="#1BA8C4"/><text x="95.0" y="24" text-anchor="middle" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#fff">Offline-capable</text></g>
+<g transform="translate(354,6)"><rect width="140" height="36" rx="18" fill="#5856D6"/><text x="70.0" y="24" text-anchor="middle" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#fff">No backend</text></g>
+<g transform="translate(506,6)"><rect width="110" height="36" rx="18" fill="#E5399F"/><text x="55.0" y="24" text-anchor="middle" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#fff">GPL-3.0</text></g>
+</svg>
