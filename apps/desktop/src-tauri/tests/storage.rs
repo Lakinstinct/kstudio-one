@@ -23,7 +23,7 @@ fn a_fresh_database_migrates_to_the_latest_schema() {
     let tables: i64 = database
         .with(|c| {
             c.query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','recent','log_state','log_batches','history','settings')
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('meta','recent','log_state','log_batches','history','settings')",
                 [],
                 |r| r.get(0),
             )
