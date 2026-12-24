@@ -15,6 +15,7 @@ pub mod enrol;
 pub mod logstore;
 pub mod paths;
 pub mod recent;
+pub mod restore;
 pub mod settings;
 pub mod sync;
 
@@ -226,6 +227,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            restore::restore_photo,
             app_version,
             db_info,
             log_write,
