@@ -147,3 +147,65 @@ fn an_unreachable_worker_leaves_the_cursor_alone() {
     assert_eq!(failed, 1);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn recent_works_are_files_with_rows_and_round_trip() {
+    use kstudio_pro_lib::recent::RecentStore;
+    let dir = tmp("recent");
+    let database = Arc::new(db::Db::open(&dir.join("kstudio.db"), &dir.join("backups")).unwrap());
+    let store = RecentStore::open(dir.join("recent"), database.clone()).unwrap();
+
+    let first = store.add("passport", "sheet.png", b"first bytes").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(3));
+    let second = store.add("poster", "poster.png", b"second bytes").unwrap();
+
+    let rows = store.list().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].id, second.id, "newest first");
+    assert!(std::path::Path::new(&first.path).exists(), "the file is on disk");
+    assert_eq!(store.bytes(&first.id).unwrap(), b"first bytes");
+
+    store.remove(&first.id).unwrap();
+    assert!(!std::path::Path::new(&first.path).exists(), "removing a row removes its file");
+    assert_eq!(store.list().unwrap().len(), 1);
+
+    store.clear().unwrap();
+    assert_eq!(store.list().unwrap().len(), 0);
+    assert!(!std::path::Path::new(&second.path).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn recent_works_keep_the_newest_fifty_and_delete_the_rest() {
+    use kstudio_pro_lib::recent::RecentStore;
+    let dir = tmp("recent-cap");
+    let database = Arc::new(db::Db::open(&dir.join("kstudio.db"), &dir.join("backups")).unwrap());
+    let store = RecentStore::open(dir.join("recent"), database.clone()).unwrap();
+
+    let mut oldest = String::new();
+    for i in 0..55 {
+        let row = store.add("passport", &format!("sheet-{i}.png"), b"x").unwrap();
+        if i == 0 {
+            oldest = row.path;
+        }
+    }
+    let rows = store.list().unwrap();
+    assert_eq!(rows.len(), 50, "the list is capped at fifty");
+    assert!(!std::path::Path::new(&oldest).exists(), "the files that fell off are gone");
+    let files = std::fs::read_dir(dir.join("recent")).unwrap().count();
+    assert_eq!(files, 50, "no orphan files left behind");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_name_with_a_path_separator_stays_inside_the_folder() {
+    use kstudio_pro_lib::recent::RecentStore;
+    let dir = tmp("recent-name");
+    let database = Arc::new(db::Db::open(&dir.join("kstudio.db"), &dir.join("backups")).unwrap());
+    let store = RecentStore::open(dir.join("recent"), database.clone()).unwrap();
+    let row = store.add("poster", "../../escape.png", b"x").unwrap();
+    let path = std::path::Path::new(&row.path);
+    assert_eq!(path.parent().unwrap(), dir.join("recent"));
+    assert!(!row.path.contains(".."));
+    let _ = std::fs::remove_dir_all(dir);
+}

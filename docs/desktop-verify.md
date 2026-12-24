@@ -40,8 +40,16 @@ Inno Setup, no Tauri system libraries.
    accepted on the first, three reported as duplicate on the replay.
 
 3. **The shipped integration tests**: `apps/desktop/src-tauri/tests/storage.rs`,
-   6 tests, all passing under `cargo test --test storage` in that same harness.
-   In the real tree they run in the Windows job, where tauri compiles too.
+   9 tests, all passing under `cargo test --test storage` in that same harness.
+   In the real tree they run in the Windows job, where tauri compiles too. The
+   three added on 24 December cover Recent Works: a round trip through the file,
+   the fifty-record cap with its files deleted, and a name that tries to climb
+   out of the folder.
+
+3a. **The TypeScript, typechecked**: `npm ci` then `npm run typecheck` across all
+   four workspaces, clean. And `npm run build:web`, which builds the shared app
+   for the browser with the new Recent Works facade in it: 296 kB of app code,
+   built in 9.45 s.
 
 4. **The Worker**: `node --test` in `workers/log-sync`, 7 tests passing against
    a fake D1 that models the `(device_id, entry_id)` primary key and the
@@ -61,9 +69,9 @@ Inno Setup, no Tauri system libraries.
   Needs Windows and Inno Setup; that is what the workflow is for.
 - **A push to real D1.** Needs a Worker deployment, a D1 database and a device
   row. Nothing was deployed.
-- **The TypeScript side** (`apps/desktop/src/desktop.ts`, the one line added to
-  `main.tsx`): not typechecked here, because `node_modules` was never installed
-  in this environment.
+- **The desktop bundle**: `tauri build` needs the same system libraries, so the
+  desktop app itself has never been built here. The TypeScript compiles and the
+  web bundle builds; the window does not.
 
 ## A bug this found
 

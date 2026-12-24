@@ -1,14 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { AppRoot } from '@kstudio/app';
+import { AppRoot, setRecentBackend } from '@kstudio/app';
 import './index.css';
 import '@kstudio/ui/styles.css';
 import { desktopPlatform } from './platform';
-import { logEvent } from './desktop';
+import { desktopRecent, logEvent } from './desktop';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+
+// Recent Works live in the app's folder and its database on the desktop, not in
+// the webview's storage.
+setRecentBackend(desktopRecent);
 
 const win = getCurrentWindow();
 

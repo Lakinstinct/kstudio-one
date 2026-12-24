@@ -11,14 +11,22 @@ wired, where it lives, and what is deliberately not built yet.
 | Backups before a migration | `%LOCALAPPDATA%\in.kstudio.pro\backups\` | Next to the file they protect; last three kept |
 | Log, one JSONL file per day | `Documents\KStudio One\logs\` | Visible, copyable, and syncable if he puts the folder in Drive |
 | Exports | `Documents\KStudio One\exports\` | His own folder, not a hidden app folder |
+| Recent Works files | `Documents\KStudio One\recent\` | One file per export, so "Save again" works after a restart |
 
 The split is deliberate: the database is the app's index and queue and belongs
 with the app; the folder he may want to open, back up or sync is in Documents.
 
-Settings are still in `localStorage` under `kstudio-pro.settings.v1` and Recent
-Works are still in IndexedDB (`kstudio-pro` / `recent`). Moving them is step 5
-below, not done yet, so that the first release of the database has nothing to
-migrate but itself.
+Recent Works moved on 24 December: the desktop writes each export to
+`Documents\KStudio One\recent`, records a row in `recent` (path, size, SHA-256),
+keeps the newest fifty and deletes the files that fall off. The web build keeps
+IndexedDB unchanged; `packages/app/src/lib/recent.ts` is one facade with two
+backs, and `apps/desktop/src/main.tsx` installs the desktop one.
+
+Settings are still in `localStorage` under `kstudio-pro.settings.v1`. That is
+deliberate for now: settings are read synchronously all over the UI, and a
+database read is asynchronous, so moving them needs a load-before-first-paint
+step rather than a swap. Nothing is lost by waiting; they are preferences, not
+work.
 
 ## 2. Schema and migrations
 

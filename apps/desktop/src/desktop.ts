@@ -4,6 +4,7 @@
 // push) is reached through these functions and nothing else, so the web build
 // never imports a Tauri module by accident.
 import { invoke } from '@tauri-apps/api/core';
+import type { RecentBackend, RecentRecord } from '@kstudio/app';
 
 export interface DbInfo {
   path: string;
@@ -46,3 +47,82 @@ export function logEvent(
     /* the log must never be the reason a click fails */
   });
 }
+
+interface RecentRow {
+  id: string;
+  name: string;
+  module: string;
+  saved_at: number;
+  bytes: number;
+  path: string;
+}
+
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+  json: 'application/json',
+};
+
+function mimeFor(name: string): string {
+  const ext = name.split('.').pop()?.toLowerCase() ?? '';
+  return MIME[ext] ?? 'application/octet-stream';
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? '');
+      resolve(text.slice(text.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function base64ToBlob(base64: string, type: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+/**
+ * Recent Works on the desktop: a file in Documents\KStudio One\recent and a row
+ * in the local database, instead of IndexedDB. Installed from main.tsx.
+ */
+export const desktopRecent: RecentBackend = {
+  async list(): Promise<RecentRecord[]> {
+    const rows = await invoke<RecentRow[]>('recent_list');
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      module: row.module,
+      savedAt: row.saved_at,
+      bytes: row.bytes,
+      path: row.path,
+    }));
+  },
+  async add(name: string, module: string, blob: Blob): Promise<void> {
+    await invoke<RecentRow>('recent_add', {
+      module,
+      name,
+      bytesBase64: await blobToBase64(blob),
+    });
+  },
+  async remove(id: string): Promise<void> {
+    await invoke('recent_remove', { id });
+  },
+  async clear(): Promise<void> {
+    await invoke('recent_clear');
+  },
+  async bytes(id: string): Promise<Blob> {
+    const base64 = await invoke<string>('recent_bytes', { id });
+    return base64ToBlob(base64, 'application/octet-stream');
+  },
+};

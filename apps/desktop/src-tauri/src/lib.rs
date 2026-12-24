@@ -13,6 +13,7 @@
 pub mod db;
 pub mod logstore;
 pub mod paths;
+pub mod recent;
 pub mod sync;
 
 use serde::Serialize;
@@ -22,12 +23,14 @@ use tauri::{Manager, State};
 
 use db::Db;
 use logstore::LogStore;
+use recent::{RecentRow, RecentStore};
 use sync::{SyncConfig, SyncEngine};
 
 pub struct AppState {
     db: Arc<Db>,
     log: Arc<LogStore>,
     sync: Arc<SyncEngine>,
+    recent: Arc<RecentStore>,
     dirs: paths::Dirs,
 }
 
@@ -98,6 +101,41 @@ fn sync_now(state: State<'_, AppState>) -> Result<String, String> {
         sync::Outcome::Pushed { entries, .. } => return Ok(format!("sent {entries}")),
     };
     Ok(text.to_string())
+}
+
+#[tauri::command]
+fn recent_list(state: State<'_, AppState>) -> Result<Vec<RecentRow>, String> {
+    state.recent.list()
+}
+
+/// `bytes_base64` is the exported file as the renderer has it. The desktop keeps
+/// its own copy so the list survives a cleared webview and a reinstall.
+#[tauri::command]
+fn recent_add(
+    state: State<'_, AppState>,
+    module: String,
+    name: String,
+    bytes_base64: String,
+) -> Result<RecentRow, String> {
+    let bytes = decode_base64(&bytes_base64)?;
+    state.recent.add(&module, &name, &bytes)
+}
+
+#[tauri::command]
+fn recent_remove(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.recent.remove(&id)
+}
+
+#[tauri::command]
+fn recent_clear(state: State<'_, AppState>) -> Result<(), String> {
+    state.recent.clear()
+}
+
+/// The bytes for "Save again", as base64 so the renderer can rebuild the file.
+#[tauri::command]
+fn recent_bytes(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let bytes = state.recent.bytes(&id)?;
+    Ok(encode_base64(&bytes))
 }
 
 #[tauri::command]
@@ -172,6 +210,11 @@ pub fn run() {
             sync_status,
             sync_now,
             backup_now,
+            recent_list,
+            recent_add,
+            recent_remove,
+            recent_clear,
+            recent_bytes,
             history_add,
             history_list
         ])
@@ -196,10 +239,13 @@ pub fn run() {
                 }),
             );
 
+            let recent = Arc::new(RecentStore::open(dirs.recent_dir.clone(), db.clone())?);
+
             app.manage(AppState {
                 db,
                 log,
                 sync: sync.clone(),
+                recent,
                 dirs,
             });
             sync::spawn(sync);
@@ -207,4 +253,47 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running KStudio One");
+}
+
+/// Minimal base64, so the renderer can hand bytes over the IPC without a new
+/// dependency for four lines of work.
+fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut lookup = [255u8; 256];
+    for (i, b) in TABLE.iter().enumerate() {
+        lookup[*b as usize] = i as u8;
+    }
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let mut buf: u32 = 0;
+    let mut bits = 0;
+    for ch in text.bytes() {
+        if ch == b'=' || ch == b'\n' || ch == b'\r' {
+            continue;
+        }
+        let value = lookup[ch as usize];
+        if value == 255 {
+            return Err("invalid base64".into());
+        }
+        buf = (buf << 6) | value as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Ok(out)
+}
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len() / 3 * 4 + 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
 }

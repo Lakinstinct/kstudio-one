@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Card, PageHeader } from '@kstudio/ui';
 import { usePlatform } from '../../platform/types';
-import { clearRecent, listRecent, removeRecent, type RecentRecord } from '../../lib/recent';
+import { clearRecent, listRecent, recentBlob, removeRecent, type RecentRecord } from '../../lib/recent';
 import { formatMB } from '../../lib/files';
 
 export function RecentScreen() {
@@ -28,7 +28,7 @@ export function RecentScreen() {
                 <span className="text-footnote text-label-2">{new Date(r.savedAt).toLocaleString()} · {formatMB(r.bytes)}</span>
               </div>
               <div className="flex gap-3 text-footnote">
-                <button onClick={() => void platform.saveFile(r.name, r.blob)}>Save again</button>
+                <button onClick={() => void recentBlob(r).then((b) => platform.saveFile(r.name, b))}>Save again</button>
                 <button onClick={() => void removeRecent(r.id).then(load)}>Delete</button>
               </div>
             </div>

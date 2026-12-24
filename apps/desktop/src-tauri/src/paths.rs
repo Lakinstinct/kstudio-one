@@ -18,6 +18,7 @@ pub struct Dirs {
     pub backup_dir: PathBuf,
     pub log_dir: PathBuf,
     pub export_dir: PathBuf,
+    pub recent_dir: PathBuf,
 }
 
 pub fn resolve(app: &AppHandle) -> Result<Dirs, String> {
@@ -34,8 +35,9 @@ pub fn resolve(app: &AppHandle) -> Result<Dirs, String> {
     let backup_dir = data.join("backups");
     let log_dir = documents.join("logs");
     let export_dir = documents.join("exports");
+    let recent_dir = documents.join("recent");
 
-    for p in [&data, &backup_dir, &documents, &log_dir, &export_dir] {
+    for p in [&data, &backup_dir, &documents, &log_dir, &export_dir, &recent_dir] {
         std::fs::create_dir_all(p).map_err(|e| format!("create {}: {e}", p.display()))?;
     }
 
@@ -45,5 +47,6 @@ pub fn resolve(app: &AppHandle) -> Result<Dirs, String> {
         backup_dir,
         log_dir,
         export_dir,
+        recent_dir,
     })
 }

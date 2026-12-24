@@ -3,3 +3,4 @@ export type { Platform, RemoveBackgroundOptions } from './platform/types';
 export { removeBackgroundStub } from './features/bg-removal/removeBackground.stub';
 export { MODULES, NAV_ITEMS, type ModuleDef, type ModuleId, type RouteId } from './modules';
 export { decodeImage } from './lib/decode';
+export { setRecentBackend, type RecentBackend, type RecentRecord } from './lib/recent';
