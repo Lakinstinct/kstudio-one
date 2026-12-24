@@ -153,7 +153,9 @@ Not wired, and named so it is not mistaken for done:
   environment this was written in, so `cargo build` has never run over it. The
   SQL and the Worker logic were run; the Rust was not.
 - **The installer has not been built or run.** No Inno Setup, no Windows, no
-  cargo. The script is written and reviewed, not proven.
+  cargo. The script is written and reviewed, not proven. It fetches Microsoft's
+  own WebView2 bootstrapper at install time when the runtime is missing, rather
+  than carrying the runtime or shipping a 150 MB vendor file in the repo.
 - **Where the token is kept.** In the app's own database, not in the Windows
   Credential Manager. That is a real gap and it is named here rather than
   glossed: the token can only append log rows for its own device, it cannot

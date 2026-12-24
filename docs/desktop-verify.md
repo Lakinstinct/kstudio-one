@@ -59,7 +59,14 @@ Inno Setup, no Tauri system libraries.
    `(device_id, entry_id)` primary key, the per-statement change count and the
    enrolment rate limit.
 
-5. **The Inno script**: not compiled. There is no Inno Setup here.
+5. **The Inno script**: not compiled. There is no Inno Setup here, so the Pascal
+   in `installer/kstudio-one.iss` has been reviewed but never run through ISCC.
+   What was checked: the workflow YAML parses, and both PowerShell scripts parse
+   cleanly under PowerShell 7.4.6 (`Parser::ParseFile`, 644 and 232 tokens, no
+   errors).
+
+6. **The installer exercises** (`scripts/desktop/check-installer.ps1`): written,
+   parsed, not run. They need a Windows runner, a built exe and Inno Setup.
 
 ## Not run, and why
 

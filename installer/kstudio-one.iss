@@ -61,15 +61,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\apps\desktop\src-tauri\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-; The WebView2 bootstrapper is only run when the runtime is missing (see [Run]).
-Source: "vendor\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall skipifsilent dontcopy; Check: NeedsWebView2
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Microsoft WebView2 runtime..."; Flags: waituntilterminated; Check: NeedsWebView2
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; Nothing under {#DataDir} or {#DocsDir} is listed here on purpose. The app's
@@ -86,6 +83,17 @@ begin
   Result := not (RegQueryStringValue(HKLM, WebView2Key, 'pv', Version) and (Version <> ''));
   if Result then
     Result := not (RegQueryStringValue(HKCU, WebView2Key, 'pv', Version) and (Version <> ''));
+end;
+
+{ Everything except digits, so a suffix like -beta cannot break the comparison. }
+function RemoveNonDigits(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+    if (S[I] >= '0') and (S[I] <= '9') then
+      Result := Result + S[I];
 end;
 
 { Compare dotted versions. 1 if A is newer than B, -1 if older, 0 if equal. }
@@ -106,16 +114,6 @@ begin
     A := Copy(A, PosEx('.', A + '.') + 1, Length(A));
     B := Copy(B, PosEx('.', B + '.') + 1, Length(B));
   end;
-end;
-
-function RemoveNonDigits(const S: String): String;
-var
-  I: Integer;
-begin
-  Result := '';
-  for I := 1 to Length(S) do
-    if (S[I] >= '0') and (S[I] <= '9') then
-      Result := Result + S[I];
 end;
 
 function ForcedDowngrade: Boolean;
@@ -166,11 +164,39 @@ begin
     RemoveOldNsisInstall;
 end;
 
-{ A friendly note when the app is already open: Inno's CloseApplications handles
-  the normal case; this covers a file that stayed locked. }
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+{ The download has its own progress in the wizard, so this only has to exist. }
+procedure WebView2Progress(const Url, FileName: String; const Progress, ProgressMax: Int64);
+begin
+  { nothing to draw }
+end;
+
+{ The app needs the Microsoft WebView2 runtime. Windows 11 and most Windows 10
+  machines have it; where it is missing, fetch Microsoft's own bootstrapper and
+  run it, rather than carrying 150 MB of runtime inside this setup. }
+function EnsureWebView2: String;
+var
+  Bootstrapper: String;
+  ResultCode: Integer;
 begin
   Result := '';
-  if CheckForMutexes('KStudioOne.SingleInstance') then
-    Result := 'KStudio One is running. Close it and run this setup again.';
+  if not NeedsWebView2 then
+    Exit;
+  Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebView2Setup.exe');
+  try
+    DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703',
+      'MicrosoftEdgeWebView2Setup.exe', '', @WebView2Progress);
+  except
+    Result := 'The Microsoft WebView2 runtime is missing and could not be downloaded. ' +
+              'Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and run this setup again.';
+    Exit;
+  end;
+  if not Exec(Bootstrapper, '/silent /install', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+    Result := 'The Microsoft WebView2 runtime could not be installed (error ' + IntToStr(ResultCode) + ').';
+end;
+
+{ Inno's CloseApplications handles an app that is open. This only adds the one
+  thing it cannot: a runtime that has to be in place before the app will start. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := EnsureWebView2;
 end;
