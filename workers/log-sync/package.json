@@ -1,0 +1,17 @@
+{
+  "name": "kstudio-log-sync",
+  "private": true,
+  "type": "module",
+  "description": "The Worker that receives the KStudio One log and writes it to Cloudflare D1.",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create kstudio-logs",
+    "db:migrate": "wrangler d1 migrations apply kstudio-logs --remote",
+    "db:migrate:local": "wrangler d1 migrations apply kstudio-logs --local",
+    "test": "node --test test/push.test.mjs test/enroll.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

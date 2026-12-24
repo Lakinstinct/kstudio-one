@@ -1,8 +1,22 @@
+# The Worker in front of D1 for the KStudio One log.
+#
+# Nothing here costs money: D1 free allows 100,000 rows written a day and 5 GB of
+# storage, and Workers free allows 100,000 requests a day. The app is capped well
+# below both (20,000 rows a day per device).
 name = "kstudio-log-sync"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
+# Schema changes are applied with `wrangler d1 migrations apply`, so they are
+# ordered, recorded and repeatable rather than pasted into a console.
 [[d1_databases]]
 binding = "DB"
 database_name = "kstudio-logs"
 database_id = "REPLACE_WITH_THE_D1_ID"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# No routes and no custom domain: the app calls the workers.dev address, which
+# needs no DNS work and no certificate.

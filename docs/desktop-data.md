@@ -130,6 +130,9 @@ Response:
 - **Where it runs.** In Rust, on its own thread. The webview's CSP stays locked
   to `self`, `blob:`, `data:` and IPC, so no origin is opened for the push.
 
+The first deploy of the Worker, with the commands and what was run locally
+against the D1 simulation, is in `docs/worker-deploy.md`.
+
 ## 5. What is wired, and what is not
 
 Wired and checked here:
