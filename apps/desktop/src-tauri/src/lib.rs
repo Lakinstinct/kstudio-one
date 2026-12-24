@@ -119,6 +119,7 @@ fn sync_now(state: State<'_, AppState>) -> Result<String, String> {
     let outcome = state.sync.push_once()?;
     let text = match outcome {
         sync::Outcome::NoEndpoint => "no endpoint configured",
+        sync::Outcome::NotEnrolled(why) => return Ok(format!("not enrolled: {why}")),
         sync::Outcome::NothingToSend => "nothing to send",
         sync::Outcome::BudgetSpent => "daily write budget spent",
         sync::Outcome::Disabled(reason) => return Ok(format!("disabled: {reason}")),
