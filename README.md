@@ -100,3 +100,20 @@ Bundled and downloaded components use Apache-2.0, MIT, ISC, Unlicense and SIL OF
 <div align="center">
 <img src="docs/assets/footer.svg" alt="" width="100%" />
 </div>
+
+## Meshsmith (KStudio One, 24 Dec 2026)
+
+A fifth Photos tool, in the same shell as the others: a photo becomes a mesh
+gradient, entirely on the device. Tile id `meshsmith`, screen
+`packages/app/src/features/modules/MeshsmithScreen.tsx`, renderer
+`packages/app/src/lib/mesh.ts` (no DOM in the maths, so preview, export and a
+headless render share one implementation), API client `packages/app/src/lib/meshApi.ts`.
+
+The photo never leaves the device: colours are read from it through a canvas in
+the webview, and only palettes, gradient settings and export records go to the
+backend. The API contract is in `docs/meshsmith-api.md`; the desktop build calls
+`https://kstudioplus.pages.dev/api/meshsmith`, which answers CORS for exactly this
+reason, and signs in with the account key (Bearer, stored in the app).
+
+The styles the tool needs that are not in the shared Tailwind preset live at the
+end of `apps/desktop/src/index.css` and `apps/web/src/index.css` (`.ks-mesh-*`).

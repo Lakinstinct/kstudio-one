@@ -5,6 +5,7 @@ import { HomeScreen } from './features/home/HomeScreen';
 import { DesktopOnlyScreen } from './features/modules/DesktopOnlyScreen';
 import { FrameLabScreen } from './features/modules/FrameLabScreen';
 import { IdStudioScreen } from './features/modules/IdStudioScreen';
+import { MeshsmithScreen } from './features/modules/MeshsmithScreen';
 import { PassportScreen } from './features/modules/PassportScreen';
 import { PosterScreen } from './features/modules/PosterScreen';
 import { VectorizeScreen } from './features/modules/VectorizeScreen';
@@ -31,6 +32,8 @@ function Screen({ route, onNavigate }: { route: RouteId; onNavigate: (id: string
       return <PosterScreen />;
     case 'idstudio':
       return <IdStudioScreen />;
+    case 'meshsmith':
+      return <MeshsmithScreen />;
     case 'vectorize':
       return <VectorizeScreen />;
     case 'settings':
