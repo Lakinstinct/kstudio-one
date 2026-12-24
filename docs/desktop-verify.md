@@ -68,6 +68,15 @@ Inno Setup, no Tauri system libraries.
 6. **The installer exercises** (`scripts/desktop/check-installer.ps1`): written,
    parsed, not run. They need a Windows runner, a built exe and Inno Setup.
 
+7. **The Worker against a real D1**, locally: `wrangler d1 migrations apply
+   --local` applied `0001_init.sql` in 6 statements, then `wrangler dev --local`
+   answered health, minted a token on enrol, accepted a two-entry batch, reported
+   the same batch as duplicate with the row count unchanged, refused a push with
+   no token (401), and refused the sixth enrolment from one address in a day
+   (429). The local database then held 5 devices, 2 entries, 1 usage row and 1
+   enrolment row, which matches those answers. Commands are in
+   `docs/worker-deploy.md`.
+
 ## Not run, and why
 
 - **`cargo build` of the real desktop crate.** It needs the tauri crate and, on
