@@ -67,8 +67,10 @@ Source: "..\apps\desktop\src-tauri\target\release\{#AppExe}"; DestDir: "{app}"; 
 ; the download flag fetches it, [Run] below runs it silently, and it exits at once
 ; on a machine that already has the runtime. No RequiredSHA256OfFile is pinned on
 ; purpose: the URL is evergreen, so a pinned hash would break the install the day
-; Microsoft ships a new stub, which is worse than no hash at all.
-Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: external download ignoreversion deleteafterinstall
+; Microsoft ships a new stub, which is worse than no hash at all. ExternalSize is the
+; stub's size on 25 December 2026; Inno only uses it to pace the progress bar and
+; adjusts by itself when the real size differs.
+Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; ExternalSize: 1997576; Flags: external download ignoreversion deleteafterinstall
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
