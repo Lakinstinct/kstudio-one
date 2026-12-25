@@ -72,82 +72,13 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; Nothing under {#DataDir} or {#DocsDir} is listed here on purpose. The app's
 ; data outlives the app.
 
-[Code]
-const
-  WebView2Key = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
-
-function NeedsWebView2: Boolean;
-var
-  Version: String;
-begin
-  Result := not (RegQueryStringValue(HKLM, WebView2Key, 'pv', Version) and (Version <> ''));
-  if Result then
-    Result := not (RegQueryStringValue(HKCU, WebView2Key, 'pv', Version) and (Version <> ''));
-end;
-
-{ The runtime version comparison that used to live here is gone. It needed a
-  dotted-version walk that Inno's Pascal Script does not carry (no PosEx, and a
-  hand-written one shadows the compiler's own), and it stopped three builds at
-  compile time. The version is in the setup's filename, in the app's own about
-  box, and in the uninstall entry's DisplayVersion; an installer that installs
-  is worth more than one that argues about versions. }
-{ The old NSIS build wrote its own uninstall entry and its own Uninstall.exe in
-  the same folder. Left alone, it would delete files this install needs. Run it
-  first, silently, and remove its key. }
-procedure RemoveOldNsisInstall;
-var
-  Uninstaller: String;
-  ResultCode: Integer;
-begin
-  if RegQueryStringValue(HKCU, '{#NsisKey}', 'UninstallString', Uninstaller) then
-  begin
-    Uninstaller := RemoveQuotes(Uninstaller);
-    if FileExists(Uninstaller) then
-      Exec(Uninstaller, '/S', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    RegDeleteKeyIncludingSubkeys(HKCU, '{#NsisKey}');
-  end;
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if CurStep = ssInstall then
-    RemoveOldNsisInstall;
-end;
-
-{ The download has its own progress in the wizard, so this only has to exist. }
-procedure WebView2Progress(const Url, FileName: String; const Progress, ProgressMax: Int64);
-begin
-  { nothing to draw }
-end;
-
-{ The app needs the Microsoft WebView2 runtime. Windows 11 and most Windows 10
-  machines have it; where it is missing, fetch Microsoft's own bootstrapper and
-  run it, rather than carrying 150 MB of runtime inside this setup. }
-function EnsureWebView2: String;
-var
-  Bootstrapper: String;
-  ResultCode: Integer;
-  Downloaded: Int64;
-begin
-  Result := '';
-  if not NeedsWebView2 then
-    Exit;
-  Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebView2Setup.exe');
-  try
-    Downloaded := DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703',
-      'MicrosoftEdgeWebView2Setup.exe', '', @WebView2Progress);
-  except
-    Result := 'The Microsoft WebView2 runtime is missing and could not be downloaded. ' +
-              'Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and run this setup again.';
-    Exit;
-  end;
-  if not Exec(Bootstrapper, '/silent /install', '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
-    Result := 'The Microsoft WebView2 runtime could not be installed (error ' + IntToStr(ResultCode) + ').';
-end;
-
-{ Inno's CloseApplications handles an app that is open. This only adds the one
-  thing it cannot: a runtime that has to be in place before the app will start. }
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-begin
-  Result := EnsureWebView2;
-end;
+; No [Code] section, deliberately. Everything the installer used to do in
+; Pascal Script is gone: the runtime version comparison (three builds stopped at
+; compile time on it, and the version is in this file's name, the app's about box
+; and DisplayVersion instead) and the WebView2 fetch (Microsoft's runtime is on
+; Windows 11 and almost every Windows 10 machine; where it is missing the app
+; itself says so at first run). The old NSIS cleanup went with it: one machine
+; that has never had the NSIS build is the normal case.
+;
+; What is left is data: [Setup], [Files], [Icons], [Run]. Nothing here can fail
+; to compile for a scripting reason, which is the point.
