@@ -96,19 +96,30 @@ begin
       Result := Result + S[I];
 end;
 
-{ Inno's Pascal Script has Pos but not PosEx, and the comparison below needs
-  to find each dot in turn. }
-function PosEx(const SubStr, S: String; Offset: Integer): Integer;
+{ The text before the first dot, and everything after it. Written as plain
+  loops so the comparison below needs nothing but Pos-free string handling. }
+function UpToFirstDot(const S: String): String;
 var
   I: Integer;
 begin
-  Result := 0;
-  if Offset < 1 then
-    Offset := 1;
-  for I := Offset to Length(S) - Length(SubStr) + 1 do
-    if Copy(S, I, Length(SubStr)) = SubStr then
+  Result := '';
+  for I := 1 to Length(S) do
+  begin
+    if S[I] = '.' then
+      Exit;
+    Result := Result + S[I];
+  end;
+end;
+
+function AfterFirstDot(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+    if S[I] = '.' then
     begin
-      Result := I;
+      Result := Copy(S, I + 1, Length(S));
       Exit;
     end;
 end;
@@ -121,15 +132,15 @@ begin
   Result := 0;
   for I := 1 to 4 do
   begin
-    N1 := StrToIntDef(RemoveNonDigits(Copy(A, 1, PosEx('.', A + '.') - 1)), 0);
-    N2 := StrToIntDef(RemoveNonDigits(Copy(B, 1, PosEx('.', B + '.') - 1)), 0);
+    N1 := StrToIntDef(RemoveNonDigits(UpToFirstDot(A)), 0);
+    N2 := StrToIntDef(RemoveNonDigits(UpToFirstDot(B)), 0);
     if N1 <> N2 then
     begin
       if N1 > N2 then Result := 1 else Result := -1;
       Exit;
     end;
-    A := Copy(A, PosEx('.', A + '.') + 1, Length(A));
-    B := Copy(B, PosEx('.', B + '.') + 1, Length(B));
+    A := AfterFirstDot(A);
+    B := AfterFirstDot(B);
   end;
 end;
 
