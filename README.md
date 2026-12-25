@@ -51,8 +51,9 @@ No environment variables, keys or backend are needed to build.
 
 ## Desktop on Windows
 
-The desktop build is Tauri 2 with a Rust core, packaged as an Inno Setup
-installer, with a local SQLite database and an offline log that pushes to
+The desktop build is Tauri 2 with a Rust core, packaged as an NSIS installer
+(the default NSIS target, which is the only Windows installer this project
+ships), with a local SQLite database and an offline log that pushes to
 Cloudflare D1 through a Worker when the network is back.
 
 - **Data:** `kstudio.db` in `%LOCALAPPDATA%\in.kstudio.pro`, exports, Recent
@@ -68,15 +69,36 @@ Cloudflare D1 through a Worker when the network is back.
   paste, no account.
 - **Log:** append-only JSONL with a hash chain, capped at 100 MB or 30 days,
   pushed in idempotent batches with a 20,000 row daily budget.
-- **Installer:** `npm run build:desktop -- --no-bundle` then
-  `scripts/desktop/package-inno.ps1`, or the "Windows desktop (Inno Setup)"
-  workflow, which also proves an install, an upgrade and an uninstall keep the
-  data.
+- **Installer:** `npm run build:desktop -- --bundles nsis` writes
+  `KStudio One_<version>_x64-setup.exe` under
+  `apps/desktop/src-tauri/target/release/bundle/nsis`. The "Windows installer
+  (NSIS)" workflow runs that on a Windows runner, then installs the result,
+  opens the app, proves its window is really visible on screen and uninstalls
+  it. `installer/kstudio-one.iss` and `scripts/desktop/package-inno.ps1` are
+  kept for reference only: the project ships the default NSIS installer.
 
 What is not wired yet is listed at the end of `docs/desktop-data.md`: the tauri
 wiring has not been compiled, the installer has not been built, and the device
 token sits in the app's database rather than the Windows Credential Manager. What has actually been run is in
 `docs/desktop-verify.md`.
+
+## Build the Windows installer again
+
+On any Windows 10/11 machine with Node 20+, Rust (stable, MSVC) and the
+WebView2 runtime:
+
+```powershell
+npm ci
+npm run build:desktop -- --bundles nsis
+# apps/desktop/src-tauri/target/release/bundle/nsis/KStudio One_<version>_x64-setup.exe
+```
+
+Without a Windows machine, run the "Windows installer (NSIS)" workflow on the
+branch (`gh workflow run windows-installer-nsis.yml`), which builds the same
+installer, installs it, opens it, screenshots it and uninstalls it, and uploads
+the exe, its SHA-256 and the evidence as the `kstudio-one-windows-nsis`
+artifact. `scripts/desktop/check-nsis.ps1` is that install-and-open proof; it
+can be run on its own after a local build.
 
 ## Project layout
 

@@ -121,6 +121,7 @@ fn sync_now(state: State<'_, AppState>) -> Result<String, String> {
         sync::Outcome::NothingToSend => "nothing to send",
         sync::Outcome::BudgetSpent => "daily write budget spent",
         sync::Outcome::Disabled(reason) => return Ok(format!("disabled: {reason}")),
+        sync::Outcome::NotEnrolled(reason) => return Ok(format!("not enrolled: {reason}")),
         sync::Outcome::Pushed { entries, .. } => return Ok(format!("sent {entries}")),
     };
     Ok(text.to_string())

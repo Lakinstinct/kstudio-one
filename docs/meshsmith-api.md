@@ -11,10 +11,17 @@ origin, so the API answers CORS preflights and sends
 `access-control-allow-origin: *`. That is safe here because the credential is a
 Bearer key, never a cookie: a caller from another origin still needs the key.
 
-**The photo never leaves the device.** Every endpoint here takes colours and
-settings, never an image. The app reads the colours from the photo in the browser
-and sends only the resulting hex list. If you are driving the API from a script,
-do the same: extract the palette on your side and post the colours.
+**The photo never leaves the device, and the API refuses one.** Every endpoint
+here takes colours and settings, never an image. The app reads the colours from
+the photo in the browser and sends only the resulting hex list. If you are
+driving the API from a script, do the same: extract the palette on your side and
+post the colours.
+
+An image posted to this API is refused with a clear error, never quietly
+ignored: `400 image_not_accepted` when the JSON body carries an image field or
+image bytes, `415 image_not_accepted` when the body itself is an upload
+(`multipart/form-data`, `image/*`, `application/octet-stream`). Nothing is
+stored. Details and examples are under [Photos are refused](#photos-are-refused).
 
 ## Authentication
 
@@ -38,8 +45,20 @@ Every response is JSON with `ok: true` or `ok: false`.
 ```
 
 Errors use 400 for bad input, 401 for a missing or wrong key, 404 for a record
-that is not on this account, 405 for a wrong method, 409 for a duplicate account
-and 503 when the database binding is missing.
+that is not on this account, 405 for a wrong method, 409 for a duplicate account,
+415 for a body that is an image upload, and 503 when the database binding is
+missing.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `image_not_accepted` | 400 or 415 | The request carried a photo. Send the palette instead. |
+| `invalid_colours` | 400 | No hex colours in the request. |
+| `invalid_size` | 400 | An export needs a positive `width` and `height`. |
+| `invalid_email`, `invalid_credentials` | 400, 401 | Account details did not match. |
+| `unauthorised` | 401 | No account key, or a key that is not on any account. |
+| `account_exists` | 409 | That email already has an account. |
+| `not_found` | 404 | No such route, or no such record on this account. |
+| `storage_not_configured` | 503 | The deployment has no database bound. |
 
 ## Endpoints
 
@@ -60,7 +79,40 @@ and 503 when the database binding is missing.
 | DELETE | `/gradients/{id}` | yes | Delete one gradient. |
 | GET | `/exports` | yes | Export history, newest first, up to 200. |
 | POST | `/exports` | yes | Record an export: `{ width, height, scale, bytes, file_name?, style?, shape?, gradient_id? }`. |
-| POST | `/generate` | no (yes if `save: true`) | Turn a palette into a complete, reproducible gradient spec. |
+| POST | `/generate` | no (yes if `save: true`) | Turn a palette into a complete, reproducible gradient spec. Refuses an image body. |
+
+## Photos are refused
+
+The API is the one part of Meshsmith that is not on the device, so it is the one
+part that must never receive a photo. It says so out loud instead of ignoring
+what it cannot use.
+
+```bash
+# an image field in the JSON: 400
+curl -s -X POST https://kstudioplus.pages.dev/api/meshsmith/generate \
+  -H 'content-type: application/json' \
+  -d '{"image":"data:image/png;base64,iVBORw0KGgo..."}'
+# {"ok":false,"error":{"code":"image_not_accepted","field":"image",
+#  "message":"This API does not accept photos. The photo never leaves the device:
+#   read the colours from it on your side and send the hex list instead, for
+#   example { \"colours\": [\"#8C1D2B\", \"#E8C07A\", \"#3B2A2A\"] }. Nothing was stored."}}
+
+# an upload body: 415
+curl -s -X POST https://kstudioplus.pages.dev/api/meshsmith/generate \
+  -F 'file=@photo.png'
+# {"ok":false,"error":{"code":"image_not_accepted","field":"content-type", ...}}
+```
+
+What counts as a photo: any of the fields `image`, `img`, `photo`, `picture`,
+`pic`, `file`, `files`, `upload`, `attachment`, `imageData`, `photoData`,
+`dataUrl`, `base64`, `blob`, `bitmap`, `pixels`, `thumbnail`, `avatar`, `selfie`
+(case and `_`/`-` insensitive); any string that is a `data:image/...` URL; any
+string that starts with the base64 signature of a PNG, JPEG, GIF, WEBP or BMP;
+any base64-looking string longer than 4096 characters; and any body sent as
+`multipart/form-data`, `image/*` or `application/octet-stream`.
+
+The colours that do travel are the ones you computed: a short hex list, which is
+all a palette is.
 
 ## The gradient spec
 

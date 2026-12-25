@@ -1,0 +1,70 @@
+name: Windows installer (NSIS)
+
+# The packaged Windows installer, built the way his standing rule asks: the
+# default NSIS target Tauri bundles, nothing else. The job does not stop at
+# "an exe exists": it installs the app, opens it, proves the window is really on
+# screen, then uninstalls it and proves the uninstall took the files with it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version this run is expected to produce (from tauri.conf.json)
+        type: string
+        default: "0.2.0"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Storage tests (the Rust layer against real SQLite)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Build the app and the NSIS installer
+        env:
+          CI: "true"
+        run: npm run build:desktop -- --bundles nsis
+
+      - name: Checksums
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-installer | Out-Null
+          $files = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter *.exe
+          if (-not $files) { throw "no installer was produced" }
+          foreach ($f in $files) {
+            Copy-Item $f.FullName dist-installer/
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)  $($f.Length) bytes" | Tee-Object -Append dist-installer/SHA256SUMS.txt
+          }
+          Get-ChildItem dist-installer
+
+      - name: Install, open, prove the window, uninstall
+        run: ./scripts/desktop/check-nsis.ps1 -Version "${{ inputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kstudio-one-windows-nsis
+          path: |
+            dist-installer/*.exe
+            dist-installer/*.png
+            dist-installer/*.txt
+          if-no-files-found: error
