@@ -40,12 +40,12 @@ jobs:
         shell: pwsh
         run: ./scripts/desktop/package-inno.ps1 -Version "${{ inputs.version }}" -SkipBuild
 
-      # The point of the exercise: install, upgrade over itself, refuse a
-      # downgrade, obey a forced one, clear a stale NSIS entry, and uninstall,
-      # with proof the user's data survived every step.
+      # The point of the exercise: install silently, check the binary and its
+      # version string, launch it, upgrade over itself, clear a stale NSIS
+      # entry, and uninstall, with proof the user's data survived every step.
       - name: Installer exercises
         shell: pwsh
-        run: ./scripts/desktop/check-installer.ps1 -Version "${{ inputs.version }}" -Older "0.1.0"
+        run: ./scripts/desktop/check-installer.ps1 -Version "${{ inputs.version }}"
 
       - name: Checksums
         shell: pwsh

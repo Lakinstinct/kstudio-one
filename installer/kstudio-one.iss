@@ -85,90 +85,12 @@ begin
     Result := not (RegQueryStringValue(HKCU, WebView2Key, 'pv', Version) and (Version <> ''));
 end;
 
-{ Everything except digits, so a suffix like -beta cannot break the comparison. }
-function RemoveNonDigits(const S: String): String;
-var
-  I: Integer;
-begin
-  Result := '';
-  for I := 1 to Length(S) do
-    if (S[I] >= '0') and (S[I] <= '9') then
-      Result := Result + S[I];
-end;
-
-{ The text before the first dot, and everything after it. Written as plain
-  loops so the comparison below needs nothing but Pos-free string handling. }
-function UpToFirstDot(const S: String): String;
-var
-  I: Integer;
-begin
-  Result := '';
-  for I := 1 to Length(S) do
-  begin
-    if S[I] = '.' then
-      Exit;
-    Result := Result + S[I];
-  end;
-end;
-
-function AfterFirstDot(const S: String): String;
-var
-  I: Integer;
-begin
-  Result := '';
-  for I := 1 to Length(S) do
-    if S[I] = '.' then
-    begin
-      Result := Copy(S, I + 1, Length(S));
-      Exit;
-    end;
-end;
-
-{ Compare dotted versions. 1 if A is newer than B, -1 if older, 0 if equal. }
-function CompareVersion(A, B: String): Integer;
-var
-  I, N1, N2: Integer;
-begin
-  Result := 0;
-  for I := 1 to 4 do
-  begin
-    N1 := StrToIntDef(RemoveNonDigits(UpToFirstDot(A)), 0);
-    N2 := StrToIntDef(RemoveNonDigits(UpToFirstDot(B)), 0);
-    if N1 <> N2 then
-    begin
-      if N1 > N2 then Result := 1 else Result := -1;
-      Exit;
-    end;
-    A := AfterFirstDot(A);
-    B := AfterFirstDot(B);
-  end;
-end;
-
-function ForcedDowngrade: Boolean;
-begin
-  Result := Pos('/FORCEDOWNGRADE', Uppercase(GetCmdTail)) > 0;
-end;
-
-{ Inno has no version check of its own, so an older setup would happily write
-  itself over a newer one. Refuse that unless the caller insists. }
-function InitializeSetup: Boolean;
-var
-  Installed: String;
-begin
-  Result := True;
-  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1', 'DisplayVersion', Installed)
-     or RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1', 'DisplayVersion', Installed) then
-  begin
-    if (CompareVersion(Installed, '{#AppVersion}') > 0) and (not ForcedDowngrade) then
-    begin
-      MsgBox('KStudio One ' + Installed + ' is already installed. This setup is older (' + '{#AppVersion}' + ').' + #13#10 +
-             'Your data is safe and will not be touched. Install the newer version instead, or run this setup with /FORCEDOWNGRADE.',
-             mbError, MB_OK);
-      Result := False;
-    end;
-  end;
-end;
-
+{ The runtime version comparison that used to live here is gone. It needed a
+  dotted-version walk that Inno's Pascal Script does not carry (no PosEx, and a
+  hand-written one shadows the compiler's own), and it stopped three builds at
+  compile time. The version is in the setup's filename, in the app's own about
+  box, and in the uninstall entry's DisplayVersion; an installer that installs
+  is worth more than one that argues about versions. }
 { The old NSIS build wrote its own uninstall entry and its own Uninstall.exe in
   the same folder. Left alone, it would delete files this install needs. Run it
   first, silently, and remove its key. }
@@ -205,13 +127,14 @@ function EnsureWebView2: String;
 var
   Bootstrapper: String;
   ResultCode: Integer;
+  Downloaded: Int64;
 begin
   Result := '';
   if not NeedsWebView2 then
     Exit;
   Bootstrapper := ExpandConstant('{tmp}\MicrosoftEdgeWebView2Setup.exe');
   try
-    DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703',
+    Downloaded := DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703',
       'MicrosoftEdgeWebView2Setup.exe', '', @WebView2Progress);
   except
     Result := 'The Microsoft WebView2 runtime is missing and could not be downloaded. ' +

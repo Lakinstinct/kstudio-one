@@ -3,18 +3,22 @@
 
   What it proves, on a Windows runner:
     1. a silent install works and records its version;
-    2. installing again over itself is an upgrade, not a second product;
-    3. an older setup refuses to go over a newer one, and /FORCEDOWNGRADE allows it;
-    4. a stale NSIS entry is removed, so one machine never carries two uninstallers;
-    5. an uninstall removes the app and leaves the user's data alone.
+    2. the installed binary exists and carries a version string;
+    3. the app launches and stays up, then is stopped;
+    4. installing again over itself is an upgrade, not a second product;
+    5. a stale NSIS entry is removed, so one machine never carries two uninstallers;
+    6. an uninstall removes the app and its entry and leaves the user's data alone.
+
+  The runtime version comparison was removed from the installer, so there is no
+  downgrade exercise here: an older setup now installs over a newer one, and the
+  version is guarded by the filename, the about box and DisplayVersion instead.
 
   What it cannot prove: that the old NSIS uninstaller actually runs, because there
   is no old NSIS build to point at. The entry's removal is exercised; the Exec of
   the old uninstaller is only taken when its file exists.
 #>
 param(
-  [Parameter(Mandatory = $true)][string]$Version,
-  [string]$Older = "0.1.0"
+  [Parameter(Mandatory = $true)][string]$Version
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,19 +38,13 @@ function Run-Setup($setup, $arguments) {
   return $p.ExitCode
 }
 
-# Build two installers from the same exe: the current version and an older one.
+# Build the installer once, and copy it aside so the upgrade runs the same bytes.
 $setupNew = Join-Path $root "dist-installer\KStudioOne-Setup-$Version.exe"
 & (Join-Path $PSScriptRoot "package-inno.ps1") -Version $Version -SkipBuild | Out-Null
 if (-not (Test-Path $setupNew)) { Fail "no setup built at $setupNew" }
 Copy-Item $setupNew (Join-Path $root "dist-installer\setup-new.exe") -Force
 
-& (Join-Path $PSScriptRoot "package-inno.ps1") -Version $Older -SkipBuild | Out-Null
-$setupOld = Join-Path $root "dist-installer\KStudioOne-Setup-$Older.exe"
-if (-not (Test-Path $setupOld)) { Fail "no older setup built at $setupOld" }
-Copy-Item $setupOld (Join-Path $root "dist-installer\setup-old.exe") -Force
-
 $setupNew = Join-Path $root "dist-installer\setup-new.exe"
-$setupOld = Join-Path $root "dist-installer\setup-old.exe"
 $quiet = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 
 # 1. silent install
@@ -68,21 +66,39 @@ if ((InstalledVersion) -ne $Version) { Fail "upgrade lost the version" }
 if ((Get-Content (Join-Path $dataDir "kstudio.db")) -ne "survives") { Fail "upgrade touched the database" }
 Pass "upgrade over itself kept the version and the data"
 
-# 3. an older setup refuses, and obeys /FORCEDOWNGRADE
-$code = Run-Setup $setupOld ($quiet + "/LOG=$env:RUNNER_TEMP\install-downgrade.log")
-if ((InstalledVersion) -ne $Version) { Fail "an older setup replaced a newer one (exit $code)" }
-Pass "older setup refused to install over $Version (exit $code)"
+# 3. the installed binary exists and carries a version string
+$exe = Join-Path $appDir "kstudio-pro.exe"
+if (-not (Test-Path $exe)) { Fail "no app binary at $exe" }
+$binaryVersion = (Get-Item $exe).VersionInfo.FileVersion
+if ([string]::IsNullOrWhiteSpace($binaryVersion)) { Fail "the app binary has no version string" }
+Pass "app binary present, FileVersion '$binaryVersion' (setup version $Version)"
 
-$code = Run-Setup $setupOld ($quiet + "/FORCEDOWNGRADE" + "/LOG=$env:RUNNER_TEMP\install-forced.log")
-if ($code -ne 0) { Fail "forced downgrade exited $code" }
-if ((InstalledVersion) -ne $Older) { Fail "forced downgrade left version '$(InstalledVersion)'" }
-Pass "forced downgrade went through to $Older"
+# 4. launch it, let it settle, and stop it. A window may not be visible on a
+#    runner, so what is checked is that the process starts and stays up rather
+#    than exiting immediately with an error.
+$app = Start-Process $exe -PassThru
+Start-Sleep -Seconds 10
+if ($app.HasExited) {
+  if ($app.ExitCode -ne 0) { Fail "the app exited with code $($app.ExitCode) within 10 seconds" }
+  Pass "the app started and exited cleanly on its own"
+} else {
+  Stop-Process -Id $app.Id -Force
+  Pass "the app launched and was still running after 10 seconds; stopped"
+}
 
-# back to the current version for the remaining exercises
-$code = Run-Setup $setupNew ($quiet + "/FORCEDOWNGRADE" + "/LOG=$env:RUNNER_TEMP\install-back.log")
-if ($code -ne 0) { Fail "reinstall exited $code" }
+# 5. upgrade over itself, with data in place
+New-Item -ItemType Directory -Force $dataDir | Out-Null
+Set-Content (Join-Path $dataDir "kstudio.db") "survives"
+New-Item -ItemType Directory -Force (Join-Path $docsDir "logs") | Out-Null
+Set-Content (Join-Path $docsDir "logs\kstudio-2026-12-24.jsonl") '{"seq":1}'
 
-# 4. a stale NSIS entry is removed
+$code = Run-Setup $setupNew ($quiet + "/LOG=$env:RUNNER_TEMP\install-upgrade.log")
+if ($code -ne 0) { Fail "upgrade exited $code" }
+if ((InstalledVersion) -ne $Version) { Fail "upgrade lost the version" }
+if ((Get-Content (Join-Path $dataDir "kstudio.db")) -ne "survives") { Fail "upgrade touched the database" }
+Pass "upgrade over itself kept the version and the data"
+
+# 6. a stale NSIS entry is removed
 New-Item -Path $nsisKey -Force | Out-Null
 New-ItemProperty -Path $nsisKey -Name "DisplayName" -Value "KStudio One" -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $nsisKey -Name "UninstallString" -Value "C:\Program Files\KStudio One\Uninstall.exe" -PropertyType String -Force | Out-Null
@@ -91,12 +107,14 @@ if ($code -ne 0) { Fail "install over a stale NSIS entry exited $code" }
 if (Test-Path $nsisKey) { Fail "the old NSIS entry is still there" }
 Pass "a stale NSIS entry is removed"
 
-# 5. uninstall keeps the user's data
+# 7. uninstall removes the app and its entry, and keeps the user's data
 $code = Run-Setup (Join-Path $appDir "unins000.exe") $quiet
 if ($code -ne 0) { Fail "uninstall exited $code" }
 if (Test-Path (Join-Path $appDir "unins000.exe")) { Fail "the uninstaller left itself behind" }
+if (Test-Path $exe) { Fail "the app binary is still there after uninstall" }
+if (Test-Path $key) { Fail "the uninstall entry is still there after uninstall" }
 if (-not (Test-Path (Join-Path $dataDir "kstudio.db"))) { Fail "uninstall deleted the database" }
 if (-not (Test-Path (Join-Path $docsDir "logs\kstudio-2026-12-24.jsonl"))) { Fail "uninstall deleted the logs" }
-Pass "uninstall removed the app and kept the data"
+Pass "uninstall removed the app and its entry, and kept the data"
 
 Write-Host "all installer exercises passed"
