@@ -1,4 +1,4 @@
-name: Windows desktop (Inno Setup)
+name: Windows desktop (NSIS installer)
 
 on:
   workflow_dispatch:
@@ -23,42 +23,42 @@ jobs:
 
       - run: npm ci
 
-      # Tauri bundles NSIS and MSI itself; Inno is not one of its targets, so the
-      # app is built without a bundle and packaged by the script below.
-      - name: Build the app (no bundle)
-        run: npm run build:desktop -- --no-bundle
-
       # The storage layer's own tests: migrations, the read-only guard, the
       # backup, the log chain, and the offline push.
       - name: Storage tests
         run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
 
-      - name: Install Inno Setup
-        run: choco install innosetup --no-progress -y
-
-      - name: Package with Inno Setup
-        shell: pwsh
-        run: ./scripts/desktop/package-inno.ps1 -Version "${{ inputs.version }}" -SkipBuild
-
-      # The point of the exercise: install, upgrade over itself, refuse a
-      # downgrade, obey a forced one, clear a stale NSIS entry, and uninstall,
-      # with proof the user's data survived every step.
-      - name: Installer exercises
-        shell: pwsh
-        run: ./scripts/desktop/check-installer.ps1 -Version "${{ inputs.version }}" -Older "0.1.0"
+      # The default NSIS target Tauri bundles, and nothing else: the standing
+      # rule for Windows installers in this studio.
+      - name: Build the app and the NSIS installer
+        env:
+          CI: "true"
+        run: npm run build:desktop -- --bundles nsis
 
       - name: Checksums
         shell: pwsh
         run: |
-          Get-ChildItem dist-installer -Filter *.exe | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$h  $($_.Name)  $($_.Length) bytes" | Tee-Object -Append dist-installer/SHA256SUMS.txt
+          New-Item -ItemType Directory -Force -Path dist-installer | Out-Null
+          $files = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter *.exe
+          if (-not $files) { throw "no installer was produced" }
+          foreach ($f in $files) {
+            Copy-Item $f.FullName dist-installer/
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)  $($f.Length) bytes" | Tee-Object -Append dist-installer/SHA256SUMS.txt
           }
+          Get-ChildItem dist-installer
+
+      # The point of the exercise: install it, open it, prove the window is
+      # really on screen, then uninstall it and prove the files went with it.
+      - name: Install, open, prove the window, uninstall
+        shell: pwsh
+        run: ./scripts/desktop/check-nsis.ps1 -Version "${{ inputs.version }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kstudio-one-windows-inno
+          name: kstudio-one-windows-nsis
           path: |
             dist-installer/*.exe
-            dist-installer/SHA256SUMS.txt
+            dist-installer/*.png
+            dist-installer/*.txt
           if-no-files-found: error
