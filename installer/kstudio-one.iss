@@ -62,23 +62,31 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\apps\desktop\src-tauri\target\release\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+; The app will not start without the Microsoft WebView2 runtime, so Setup fetches
+; Microsoft's own evergreen bootstrapper and runs it. No Pascal Script is involved:
+; the download flag fetches it, [Run] below runs it silently, and it exits at once
+; on a machine that already has the runtime. No RequiredSHA256OfFile is pinned on
+; purpose: the URL is evergreen, so a pinned hash would break the install the day
+; Microsoft ships a new stub, which is worse than no hash at all.
+Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: download ignoreversion deleteafterinstall
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Microsoft WebView2 runtime..."; Flags: waituntilterminated runhidden
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; Nothing under {#DataDir} or {#DocsDir} is listed here on purpose. The app's
 ; data outlives the app.
 
-; No [Code] section, deliberately. Everything the installer used to do in
-; Pascal Script is gone: the runtime version comparison (three builds stopped at
-; compile time on it, and the version is in this file's name, the app's about box
-; and DisplayVersion instead) and the WebView2 fetch (Microsoft's runtime is on
-; Windows 11 and almost every Windows 10 machine; where it is missing the app
-; itself says so at first run). The old NSIS cleanup went with it: one machine
-; that has never had the NSIS build is the normal case.
+; No [Code] section, deliberately. Four builds stopped at compile time in Pascal
+; Script, so the installer carries none. What the script used to do is done as
+; data: the WebView2 bootstrapper is a [Files] download plus a [Run] (see above),
+; and the runtime version comparison is gone, with the version carried by this
+; file's name, the app's about box and DisplayVersion. The old NSIS cleanup went
+; with it; a machine that has never had the NSIS build is the normal case.
 ;
-; What is left is data: [Setup], [Files], [Icons], [Run]. Nothing here can fail
-; to compile for a scripting reason, which is the point.
+; Everything here is data: [Setup], [Files], [Icons], [Run]. Nothing can fail to
+; compile for a scripting reason.
