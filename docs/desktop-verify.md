@@ -101,3 +101,25 @@ was still valid, but the folder looked like it held three files per backup. The
 fix drops the sidecars after the check and prunes any whose database is gone,
 and the re-run shows exactly one `.db` per backup. This is the kind of thing
 only running it finds.
+
+## 25 December 2026: the Windows run
+
+The same workflow now builds the default NSIS installer and proves it. Run
+51752514696, `windows-2022`, branch `meshsmith-tool`, all steps green:
+
+- `cargo test` on the storage layer: passed (after the unterminated SQL string in
+  `tests/storage.rs` was closed; the file had never compiled).
+- `npm run build:desktop -- --bundles nsis`: built `KStudio One_0.2.0_x64-setup.exe`,
+  3,060,106 bytes, sha256 `abbf66af466969a7ae8980c289bdced36cd84bf43f305dbe95fdba681b434479`.
+- `scripts/desktop/check-nsis.ps1`: installer exit 0; uninstall entry "KStudio One
+  0.2.0"; installed to `C:/Users/runneradmin/AppData/Local/KStudio One` with
+  `kstudio-pro.exe` 6.2 MB, file version 0.2.0; the app started and stayed up with
+  a window titled "KStudio One" at 1044x788 that Windows reported visible, six
+  WebView2 processes running; a screenshot was captured; the app wrote 129 files
+  under `%LOCALAPPDATA%/in.kstudio.pro`; the uninstaller exited 0 and left no
+  files behind.
+- The installer and the evidence are on the release `desktop-v0.2.0`.
+
+Still unproven after this run: clicking through the tools inside the packaged app
+(the runner has no interactive desktop), the background-removal model download on
+first use, the auto-updater, and anything about how it behaves on his own machine.
