@@ -68,7 +68,7 @@ Source: "..\apps\desktop\src-tauri\target\release\{#AppExe}"; DestDir: "{app}"; 
 ; on a machine that already has the runtime. No RequiredSHA256OfFile is pinned on
 ; purpose: the URL is evergreen, so a pinned hash would break the install the day
 ; Microsoft ships a new stub, which is worse than no hash at all.
-Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: download ignoreversion deleteafterinstall
+Source: "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: external download ignoreversion deleteafterinstall
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
