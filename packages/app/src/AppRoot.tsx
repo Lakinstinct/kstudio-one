@@ -41,7 +41,13 @@ function Screen({ route, onNavigate }: { route: RouteId; onNavigate: (id: string
       return <BillingScreen />;
     default: {
       const m = moduleById(route);
-      return m ? <DesktopOnlyScreen module={m} reason="Downloading from video sites needs the desktop app. Browsers block it, and free web routes are unreliable." /> : <HomeScreen onNavigate={onNavigate} />;
+      if (!m) return <HomeScreen onNavigate={onNavigate} />;
+      // A module with no screen yet says so in its own words. Only the media
+      // downloader has a browser limitation worth explaining.
+      const reason = m.id === 'media'
+        ? 'Downloading from video sites needs the desktop app. Browsers block it, and free web routes are unreliable.'
+        : 'This module is not in this build yet.';
+      return <DesktopOnlyScreen module={m} reason={reason} />;
     }
   }
 }

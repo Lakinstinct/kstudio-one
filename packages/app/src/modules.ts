@@ -12,6 +12,7 @@ import {
   ScanFace,
   Settings,
   type LucideIcon,
+  Blend,
 } from 'lucide-react';
 import type { NavItem } from '@kstudio/ui';
 
@@ -19,7 +20,7 @@ import type { NavItem } from '@kstudio/ui';
  * The Craft modules (PhotoCraft, LightCraft, EffectCraft, Video Studio) are RETIRED for now.
  * Do not add them back here: Home, the sidebar and the nav are all generated from this list.
  */
-export type ModuleId = 'passport' | 'watermark' | 'framelab' | 'poster' | 'idstudio' | 'media' | 'bg' | 'vectorize';
+export type ModuleId = 'passport' | 'watermark' | 'framelab' | 'poster' | 'meshsmith' | 'idstudio' | 'media' | 'bg' | 'vectorize';
 export type RouteId = 'home' | ModuleId | 'recent' | 'settings' | 'billing';
 
 export interface ModuleDef {
@@ -42,6 +43,7 @@ export const MODULES: readonly ModuleDef[] = [
   { id: 'watermark', name: 'Watermark Studio', shortName: 'Watermark', description: 'Add text or logo marks to a whole set of photos.', group: 'Photos', icon: Droplet, hue: '#8A5CF5', status: 'ready' },
   { id: 'framelab', name: 'FrameLab', shortName: 'FrameLab', description: 'Build event frames and export print-ready photos.', group: 'Photos', icon: Camera, hue: '#F59E0B', status: 'ready' },
   { id: 'poster', name: 'Poster Maker', shortName: 'Poster', description: 'Make posters and invitations from templates.', group: 'Photos', icon: LayoutTemplate, hue: '#E5399F', status: 'ready' },
+  { id: 'meshsmith', name: 'Meshsmith', shortName: 'Mesh', description: 'Turn a photo into a mesh gradient you can export at any size.', group: 'Photos', icon: Blend, hue: '#2E6BFF', status: 'planned' },
   { id: 'idstudio', name: 'ID Studio', shortName: 'ID', description: 'Design ID cards with a live preview.', group: 'Photos', icon: IdCard, hue: '#2FB36B', status: 'ready' },
   { id: 'media', name: 'Media Downloader', shortName: 'Downloader', description: 'Paste a link, pick a quality, save the file.', group: 'Tools', icon: CircleArrowDown, hue: '#F2564F', status: 'planned' },
   { id: 'bg', name: 'BG Removal Plus', shortName: 'BG Removal', description: 'Remove backgrounds from up to 10 photos at once.', group: 'Tools', icon: Eraser, hue: '#5856D6', status: 'ready' },
